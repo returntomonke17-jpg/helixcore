@@ -1,0 +1,265 @@
+{
+  "build": "b13815",
+  "threads": 4,
+  "gpu_percent": 12,
+  "prompt": {
+    "smol-cpu-pp": [
+      {
+        "backends": "CPU",
+        "n_prompt": 128,
+        "avg_ts": 117.518372,
+        "stddev_ts": 20.024327,
+        "samples_ts": [
+          129.303,
+          128.854,
+          94.3977
+        ]
+      },
+      {
+        "backends": "CPU",
+        "n_prompt": 512,
+        "avg_ts": 119.293677,
+        "stddev_ts": 8.777453,
+        "samples_ts": [
+          120.281,
+          110.064,
+          127.536
+        ]
+      }
+    ],
+    "smol-cpu-repeat": [
+      {
+        "backends": "CPU",
+        "n_prompt": 128,
+        "avg_ts": 144.242101,
+        "stddev_ts": 2.014119,
+        "samples_ts": [
+          143.028,
+          146.567,
+          143.132
+        ]
+      },
+      {
+        "backends": "CPU",
+        "n_prompt": 512,
+        "avg_ts": 134.283246,
+        "stddev_ts": 2.960594,
+        "samples_ts": [
+          137.008,
+          134.709,
+          131.133
+        ]
+      }
+    ],
+    "smol-hybrid-pp": [
+      {
+        "backends": "HelixCore",
+        "n_prompt": 128,
+        "avg_ts": 142.013951,
+        "stddev_ts": 1.320774,
+        "samples_ts": [
+          142.441,
+          143.068,
+          140.533
+        ]
+      },
+      {
+        "backends": "HelixCore",
+        "n_prompt": 512,
+        "avg_ts": 139.309792,
+        "stddev_ts": 0.275368,
+        "samples_ts": [
+          138.998,
+          139.52,
+          139.411
+        ]
+      }
+    ],
+    "qwen-cpu-pp": [
+      {
+        "backends": "CPU",
+        "n_prompt": 128,
+        "avg_ts": 46.199329,
+        "stddev_ts": 0.468305,
+        "samples_ts": [
+          46.2959,
+          46.6118,
+          45.6903
+        ]
+      },
+      {
+        "backends": "CPU",
+        "n_prompt": 512,
+        "avg_ts": 43.111662,
+        "stddev_ts": 1.80786,
+        "samples_ts": [
+          41.0651,
+          43.7785,
+          44.4914
+        ]
+      }
+    ],
+    "qwen-hybrid-pp": [
+      {
+        "backends": "HelixCore",
+        "n_prompt": 128,
+        "avg_ts": 46.089622,
+        "stddev_ts": 0.219842,
+        "samples_ts": [
+          46.279,
+          46.1413,
+          45.8485
+        ]
+      },
+      {
+        "backends": "HelixCore",
+        "n_prompt": 512,
+        "avg_ts": 36.232976,
+        "stddev_ts": 8.822972,
+        "samples_ts": [
+          45.9887,
+          28.8126,
+          33.8976
+        ]
+      }
+    ],
+    "qwen-hybrid-repeat": [
+      {
+        "backends": "HelixCore",
+        "n_prompt": 512,
+        "avg_ts": 46.498802,
+        "stddev_ts": 0.016562,
+        "samples_ts": [
+          46.5156,
+          46.4983,
+          46.4825
+        ]
+      }
+    ]
+  },
+  "chat": {
+    "smol-cpu": {
+      "model": "smol.gguf",
+      "repeats": 3,
+      "trials": [
+        {
+          "threads": 4,
+          "decode_tokens_s": 67.23530301643717,
+          "prompt_ms": 343.19,
+          "response_s": 0.9757893060000242,
+          "reply": "A 3D mesh is a mathematical representation of a three-dimensional object, typically consisting of a set of vertices connected by edges, which are used to create a solid object.",
+          "finish": "stop",
+          "tool_call": false
+        }
+      ],
+      "fastest_threads": 4
+    },
+    "smol-hybrid": {
+      "model": "smol.gguf",
+      "repeats": 3,
+      "trials": [
+        {
+          "threads": 4,
+          "decode_tokens_s": 69.68329834278823,
+          "prompt_ms": 378.153,
+          "response_s": 0.9462084509996203,
+          "reply": "A 3D mesh is a mathematical representation of a 3D object, typically consisting of a set of vertices connected by edges, which are used to create a solid model of the object.",
+          "finish": "stop",
+          "tool_call": false,
+          "native": {
+            "matmuls": 1035,
+            "gpu_rows": 89620,
+            "cpu_rows": 669740,
+            "retries": 0,
+            "cache_hits": 828,
+            "cache_bytes": 57327648,
+            "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+          }
+        }
+      ],
+      "fastest_threads": 4
+    },
+    "qwen-cpu": {
+      "model": "qwen.gguf",
+      "repeats": 3,
+      "trials": [
+        {
+          "threads": 4,
+          "decode_tokens_s": 22.703350773049095,
+          "prompt_ms": 1044.583,
+          "response_s": 3.1347483279996595,
+          "reply": "A 3D mesh is a three-dimensional representation of a 2D object or scene, consisting of a collection of triangles that form the surface of the object. It is used in computer graphics, animation, and modeling to create realistic ",
+          "finish": "length",
+          "tool_call": true
+        }
+      ],
+      "fastest_threads": 4
+    },
+    "qwen-hybrid": {
+      "model": "qwen.gguf",
+      "repeats": 3,
+      "trials": [
+        {
+          "threads": 4,
+          "decode_tokens_s": 22.80121127796423,
+          "prompt_ms": 1106.607,
+          "response_s": 3.1764205800000127,
+          "reply": "A 3D mesh is a three-dimensional representation of a 2D object or a collection of 2D shapes, where each shape is represented as a collection of vertices, edges, and faces, allowing for the creation of complex ",
+          "finish": "length",
+          "tool_call": true,
+          "native": {
+            "matmuls": 825,
+            "gpu_rows": 173200,
+            "cpu_rows": 1294320,
+            "retries": 0,
+            "cache_hits": 492,
+            "cache_bytes": 134170352,
+            "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+          }
+        }
+      ],
+      "fastest_threads": 4
+    }
+  },
+  "models": {
+    "embedding_cpu": {
+      "shape": [
+        3,
+        384
+      ],
+      "native": {}
+    },
+    "vision_cpu": {
+      "answer": " Red.",
+      "native": {}
+    },
+    "embedding_hybrid": {
+      "shape": [
+        3,
+        384
+      ],
+      "native": {
+        "matmuls": 36,
+        "gpu_rows": 2424,
+        "cpu_rows": 18312,
+        "retries": 0,
+        "cache_hits": 0,
+        "cache_bytes": 7409664,
+        "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+      }
+    },
+    "vision_hybrid": {
+      "answer": " Red.",
+      "native": {
+        "matmuls": 621,
+        "gpu_rows": 53772,
+        "cpu_rows": 401844,
+        "retries": 0,
+        "cache_hits": 414,
+        "cache_bytes": 61850304,
+        "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+      }
+    },
+    "embedding_max_abs_error": 3.6275945603847504e-05
+  }
+}

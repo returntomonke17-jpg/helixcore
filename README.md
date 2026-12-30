@@ -1,4 +1,4 @@
-# HelixCore 0.4
+# HelixCore 0.5
 
 **Local AI inference for older laptops with integrated graphics.**
 
@@ -11,6 +11,7 @@ The OpenGL backend works over SSH without OpenCL.
 
 | If you want to… | Start here |
 |---|---|
+| Run llama.cpp on CPU and iGPU | [Native ggml backend](native/README.md) · [ThinkPad measurements](benchmarks/native.md) |
 | Split attention across CPU and iGPU | [Hybrid attention example](examples/hybrid.py) |
 | Use a PyTorch inference pipeline | [PyTorch adapter](examples/torch_attention.py) |
 | Run a local GGUF chat model | [llama.cpp and desktop integration](INTEGRATION.md) |
@@ -19,7 +20,12 @@ The OpenGL backend works over SSH without OpenCL.
 On the T431s, a two-block DiT with 2,304 tokens took **223 ms** per forward
 pass with half the attention rows on the iGPU, compared with **300 ms** on
 CPU alone. Smaller inputs favored CPU execution. This test uses seeded
-weights. Chat uses a separate llama.cpp CPU process managed by HelixCore.
+weights.
+
+The optional Linux **ggml backend** splits eligible llama.cpp matrix
+multiplications between the CPU and the iGPU. We've tested text generation,
+embeddings and a vision-language request on the HD 4000. Single-token decoding
+uses the CPU by default. The plugin requires llama.cpp b13815.
 
 ## First run on a ThinkPad T431s
 

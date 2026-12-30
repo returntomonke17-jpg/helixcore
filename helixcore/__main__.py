@@ -29,9 +29,15 @@ def main():
         chat.add_argument("model", help="Local GGUF file")
         chat.add_argument("--server", default="llama-server", help="Path to the llama.cpp server")
         chat.add_argument("--port", type=int, default=1234)
+        chat.add_argument("--native", help="Trusted HelixCore ggml shared library")
+        chat.add_argument("--gpu-percent", type=int, default=12)
+        chat.add_argument("--min-batch", type=int, default=128)
         if name == "serve":
             chat.add_argument("--threads", type=int, default=2)
             chat.add_argument("--context", type=int, default=4096)
+            modes = chat.add_mutually_exclusive_group()
+            modes.add_argument("--embeddings", action="store_true", help="Mean-pooled embedding server")
+            modes.add_argument("--mmproj", help="Matching local vision projector GGUF")
         else:
             chat.add_argument("--repeats", type=int, default=3)
             chat.add_argument("--threads", type=int, nargs="+", default=[1, 2, 4])

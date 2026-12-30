@@ -1,0 +1,54 @@
+"""CLI and process-level tests. native/test.sh exercises the real plugin."""
+import io
+import os
+import sys
+import unittest
+from unittest.mock import patch
+
+from helixcore.chat import ChatServer, _native_stats
+
+
+class Native(unittest.TestCase):
+    def client(self, **options):
+        return ChatServer(__file__, server=sys.executable, **options)
+
+    def test_flags(self):
+        before = os.environ.get("GGML_BACKEND_PATH")
+        server = self.client(native=__file__, min_batch=16, gpu_percent=20)
+        self.assertEqual(server.env["HELIX_MIN_BATCH"], "16")
+        self.assertEqual(server.env["HELIX_GPU_PERCENT"], "20")
+        self.assertEqual(os.environ.get("GGML_BACKEND_PATH"), before)
+        with self.assertRaises(ValueError):
+            self.client(native=__file__, gpu_percent=0)
+        with self.assertRaises(ValueError):
+            self.client(native=__file__, min_batch=2049)
+        with self.assertRaises(ValueError):
+            self.client(native="missing.so")
+
+    def test_statistics(self):
+        log = io.BytesIO(b"other messages\nhelixcore: renderer=Intel\n"
+                         b"helixcore: matmuls=3 gpu_rows=8 cpu_rows=20 retries=0 cache_hits=1\n"
+                         b"helixcore: matmuls=0 gpu_rows=0 cpu_rows=0 retries=1\n")
+        stats = _native_stats(log)
+        self.assertEqual(stats["matmuls"], 3)
+        self.assertEqual(stats["renderer"], "Intel")
+        self.assertEqual(stats["retries"], 1)
+        self.assertEqual(stats["cache_hits"], 1)
+
+    @patch("helixcore.chat.subprocess.call", side_effect=[-11, 0])
+    def test_restart_without_plugin(self, run):
+        self.client(native=__file__).serve()
+        self.assertEqual(run.call_count, 2)
+        self.assertIn("GGML_BACKEND_PATH", run.call_args_list[0].kwargs["env"])
+        self.assertNotIn("GGML_BACKEND_PATH", run.call_args_list[1].kwargs["env"])
+
+    def test_modes(self):
+        self.assertIn("--mmproj", self.client(mmproj=__file__).args)
+        with self.assertRaises(ValueError):
+            self.client(mmproj=__file__, embeddings=True)
+        with self.assertRaises(ValueError):
+            self.client().embed(["test"])
+        server = self.client(embeddings=True)
+        with patch.object(server, "_post", return_value={"data": [
+            {"index": 1, "embedding": [1]}, {"index": 0, "embedding": [0]}]}):
+            self.assertEqual(server.embed(["a", "b"]), [[0], [1]])

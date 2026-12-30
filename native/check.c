@@ -1,0 +1,98 @@
+// Test the dynamic plugin through ggml itself, independently of llama-server.
+#include "ggml-backend.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CHECK(expr)                                                                                          \
+    do {                                                                                                     \
+        if (!(expr)) {                                                                                       \
+            fprintf(stderr, "failed line %d: %s\n", __LINE__, #expr);                                        \
+            exit(1);                                                                                         \
+        }                                                                                                    \
+    } while (0)
+
+static void test(ggml_backend_t backend, enum ggml_type type, int n) {
+    enum { K = 512, M = 128 };
+    struct ggml_context *ctx = ggml_init((struct ggml_init_params){.mem_size = 4 * 1024 * 1024});
+    struct ggml_tensor *w = ggml_new_tensor_2d(ctx, type, K, M);
+    w->buffer = ggml_backend_buft_alloc_buffer(ggml_backend_cpu_buffer_type(), ggml_nbytes(w));
+    CHECK(w->buffer);
+    w->data = ggml_backend_buffer_get_base(w->buffer);
+    ggml_backend_buffer_set_usage(w->buffer, GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
+    struct ggml_tensor *x = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, K, n);
+    struct ggml_tensor *y = ggml_mul_mat(ctx, w, x);
+    struct ggml_cgraph *graph = ggml_new_graph_custom(ctx, 16, false);
+    ggml_build_forward_expand(graph, y);
+    CHECK(ggml_backend_supports_op(backend, y));
+    CHECK(!ggml_backend_supports_op(backend, ggml_add(ctx, y, y)));
+    CHECK(!ggml_backend_supports_op(backend,
+                                    ggml_mul_mat(ctx, w, ggml_new_tensor_2d(ctx, GGML_TYPE_F32, K, 1))));
+    float *a = malloc(M * K * sizeof(float));
+    float *b = x->data;
+    float *out = y->data;
+    CHECK(a);
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < M * K; i++)
+            a[i] = (rand() / (float)RAND_MAX - 0.5f) * (1 + pass);
+        for (int i = 0; i < n * K; i++)
+            b[i] = rand() / (float)RAND_MAX - 0.5f;
+        if (type == GGML_TYPE_F32)
+            memcpy(w->data, a, M * K * sizeof(float));
+        else {
+            float importance[K];
+            for (int i = 0; i < K; i++)
+                importance[i] = 1.0f;
+            ggml_quantize_chunk(type, a, w->data, 0, M, K,
+                                ggml_quantize_requires_imatrix(type) ? importance : NULL);
+            for (int i = 0; i < M; i++)
+                ggml_get_type_traits(type)->to_float((char *)w->data + i * w->nb[1], a + i * K, K);
+        }
+        memset(out, 0, M * n * sizeof(float));
+        CHECK(ggml_backend_graph_compute(backend, graph) == GGML_STATUS_SUCCESS);
+        double err = 0, norm = 0;
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < M; j++) {
+                double ref = 0;
+                for (int l = 0; l < K; l++)
+                    ref += (double)a[j * K + l] * b[i * K + l];
+                double diff = out[i * M + j] - ref;
+                norm += ref * ref;
+                err += diff * diff;
+            }
+        double relative = sqrt(err / norm);
+        printf("%s tokens=%d pass=%d relative_rms=%g\n", ggml_type_name(type), n, pass, relative);
+        CHECK(relative < (type == GGML_TYPE_F32 ? 0.00001 : 0.02));
+    }
+    // A hit must reproduce the previous output even after clearing the destination.
+    memcpy(a, out, M * n * sizeof(float));
+    memset(out, 0, M * n * sizeof(float));
+    CHECK(ggml_backend_graph_compute(backend, graph) == GGML_STATUS_SUCCESS);
+    for (int i = 0; i < M*n; ++i)
+        CHECK(fabsf(a[i] - out[i]) < 1e-5f);
+    ggml_backend_buffer_free(w->buffer);
+    free(a);
+    ggml_free(ctx);
+}
+
+int main(int argc, char **argv) {
+    CHECK(argc == 2);
+    ggml_backend_load_all_from_path(argv[1]);
+    ggml_backend_dev_t dev = ggml_backend_dev_by_name("HelixCore");
+    CHECK(dev);
+    ggml_backend_t backend = ggml_backend_dev_init(dev, NULL);
+    CHECK(backend);
+    enum ggml_type types[] = {GGML_TYPE_F32,    GGML_TYPE_F16,   GGML_TYPE_BF16,    GGML_TYPE_Q4_0,
+                              GGML_TYPE_Q4_1,   GGML_TYPE_Q5_0,  GGML_TYPE_Q5_1,    GGML_TYPE_Q8_0,
+                              GGML_TYPE_Q2_K,   GGML_TYPE_Q3_K,  GGML_TYPE_Q4_K,    GGML_TYPE_Q5_K,
+                              GGML_TYPE_Q6_K,   GGML_TYPE_Q1_0,  GGML_TYPE_Q2_0,    GGML_TYPE_MXFP4,
+                              GGML_TYPE_TQ1_0,  GGML_TYPE_TQ2_0, GGML_TYPE_IQ4_NL,  GGML_TYPE_IQ4_XS,
+                              GGML_TYPE_IQ2_S,  GGML_TYPE_IQ3_S, GGML_TYPE_IQ3_XXS, GGML_TYPE_IQ2_XXS,
+                              GGML_TYPE_IQ2_XS, GGML_TYPE_IQ1_S, GGML_TYPE_IQ1_M};
+    for (size_t i = 0; i < sizeof(types) / sizeof(*types); i++)
+        test(backend, types[i], 33 + i % 4);
+    ggml_backend_free(backend);
+    ggml_quantize_free();
+    return 0;
+}

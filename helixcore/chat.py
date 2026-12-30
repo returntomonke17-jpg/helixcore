@@ -3,6 +3,7 @@ import contextlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import statistics
@@ -17,7 +18,8 @@ import urllib.request
 class ChatServer:
     """One GGUF, one local inference slot. Only loopback connections are accepted."""
 
-    def __init__(self, model, *, server="llama-server", threads=2, port=1234, context=4096):
+    def __init__(self, model, *, server="llama-server", threads=2, port=1234, context=4096,
+                 native=None, gpu_percent=12, min_batch=128, embeddings=False, mmproj=None):
         binary = shutil.which(str(server))
         if not binary or not Path(model).is_file():
             raise ValueError("provide an executable llama-server and a local GGUF model")
@@ -31,16 +33,43 @@ class ChatServer:
                      "--port", str(port), "-a", "helixcore", "-t", str(threads),
                      "-tb", str(threads), "-c", str(context), "-np", "1", "-ngl", "0",
                      "--jinja", "--no-webui"]
+        if embeddings and mmproj:
+            raise ValueError("select either embeddings or a multimodal projector")
+        self.embeddings = embeddings
+        if embeddings:
+            self.args.extend(["--embedding", "--pooling", "mean", "-b", "512", "-ub", "512"])
+        if mmproj:
+            projector = Path(mmproj).resolve()
+            if not projector.is_file():
+                raise ValueError("provide a matching local GGUF multimodal projector")
+            self.args.extend(["--mmproj", str(projector)])
         self.env = os.environ.copy()
+        self.native = native
+        self.stats = {}
+        if native is not None:
+            plugin = Path(native).resolve()
+            if not plugin.is_file():
+                raise ValueError("missing ggml plugin, build it with native/build.sh")
+            if not 1 <= gpu_percent <= 95 or not 1 <= min_batch <= 2048:
+                raise ValueError("GPU percentage must be 1..95 and minimum batch 1..2048")
+            self.env.update(GGML_BACKEND_PATH=str(plugin), HELIX_GPU_PERCENT=str(gpu_percent),
+                            HELIX_MIN_BATCH=str(min_batch))
         if sys.platform.startswith("linux"):
             libs = self.env.get("LD_LIBRARY_PATH")
             self.env["LD_LIBRARY_PATH"] = str(self.binary.parent) + (":" + libs if libs else "")
         self.http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def serve(self):
-        print(f"Local endpoint {self.url}/v1/chat/completions  model helixcore", flush=True)
-        if subprocess.call(self.args, env=self.env):
-            raise RuntimeError("llama-server exited unsuccessfully")
+        route = "embeddings" if self.embeddings else "chat/completions"
+        print(f"Local endpoint {self.url}/v1/{route}  model helixcore", flush=True)
+        status = subprocess.call(self.args, env=self.env)
+        if self.native and status in (-4, -6, -7, -8, -11):
+            print("Native server crashed. Restarting once with CPU only.", file=sys.stderr)
+            env = self.env.copy()
+            env.pop("GGML_BACKEND_PATH", None)
+            status = subprocess.call(self.args, env=env)
+        if status:
+            raise RuntimeError(f"llama-server exited with status {status}")
 
     @contextlib.contextmanager
     def running(self, timeout=120):
@@ -73,13 +102,28 @@ class ChatServer:
                     except subprocess.TimeoutExpired:
                         proc.kill()
                         proc.wait()
+                if self.native:
+                    log.seek(0)
+                    self.stats = _native_stats(log)
 
     def complete(self, messages, **options):
         payload = dict(model="helixcore", messages=messages, temperature=0, max_tokens=64)
         payload.update(options)
         if payload.get("stream"):
             raise ValueError("use the HTTP endpoint directly for streaming")
-        request = urllib.request.Request(self.url + "/v1/chat/completions",
+        return self._post("chat/completions", payload)
+
+    def embed(self, texts):
+        if not self.embeddings:
+            raise ValueError("start with embeddings=True to encode text")
+        if not isinstance(texts, list) or not texts or not all(isinstance(t, str) and t for t in texts):
+            raise ValueError("expected a nonempty list of strings")
+        response = self._post("embeddings", {"model": "helixcore", "input": texts,
+                                             "encoding_format": "float"})
+        return [item["embedding"] for item in sorted(response["data"], key=lambda x: x["index"])]
+
+    def _post(self, route, payload):
+        request = urllib.request.Request(self.url + "/v1/" + route,
                                          json.dumps(payload).encode(),
                                          {"Content-Type": "application/json"})
         try:
@@ -87,6 +131,18 @@ class ChatServer:
                 return json.load(reply)
         except urllib.error.HTTPError as exc:
             raise RuntimeError(exc.read(1024).decode(errors="replace")) from exc
+
+
+def _native_stats(log):
+    stats = dict(matmuls=0, gpu_rows=0, cpu_rows=0, retries=0, cache_hits=0, cache_bytes=0)
+    for line in log:
+        if line.startswith(b"helixcore: renderer="):
+            stats["renderer"] = line.split(b"=", 1)[1].strip().decode(errors="replace")
+        if line.startswith(b"helixcore: matmuls="):
+            for key, value in re.findall(rb"(\w+)=(\d+)", line):
+                if key.decode() in stats:
+                    stats[key.decode()] += int(value)
+    return stats
 
 
 def view_probe(server):
@@ -113,14 +169,14 @@ def view_probe(server):
         return False
 
 
-def chat_benchmark(model, server, port, repeats=3, threads=(1, 2, 4)):
+def chat_benchmark(model, server, port, repeats=3, threads=(1, 2, 4), **options):
     if repeats < 1:
         raise ValueError("repeats must be positive")
     trials = []
     for count in threads:
-        with ChatServer(model, server=server, port=port, threads=count).running() as client:
+        with ChatServer(model, server=server, port=port, threads=count, **options).running() as client:
             messages = [{"role": "user", "content": "Explain in two sentences what a 3D mesh is."}]
-            rates, elapsed = [], []
+            rates, elapsed, prefill = [], [], []
             for i in range(repeats+1):
                 start = time.perf_counter()
                 result = client.complete(messages, max_tokens=48, cache_prompt=False, seed=42)
@@ -131,9 +187,13 @@ def chat_benchmark(model, server, port, repeats=3, threads=(1, 2, 4)):
                 if i:
                     rates.append(result["timings"]["predicted_per_second"])
                     elapsed.append(duration)
+                    prefill.append(result["timings"]["prompt_ms"])
             trials.append(dict(threads=count, decode_tokens_s=statistics.median(rates),
+                               prompt_ms=statistics.median(prefill),
                                response_s=statistics.median(elapsed), reply=reply,
                                finish=result["choices"][0]["finish_reason"],
                                tool_call=view_probe(client)))
+        if client.native:
+            trials[-1]["native"] = client.stats
     return dict(model=Path(model).name, repeats=repeats, trials=trials,
                 fastest_threads=max(trials, key=lambda t: t["decode_tokens_s"])["threads"])

@@ -27,9 +27,10 @@ helixcore serve "$model" --server "$server" --threads 4 --port 1234
 The example launches and stops its own server. The last command runs a
 foreground server until Ctrl+C. It binds only to loopback with one slot,
 4,096 context tokens by default and no API key. Only use trusted clients
-on the same machine. The model runs in llama.cpp with CPU inference.
-HelixCore manages the process and measures throughput. It does not register
-a ggml backend or route llama.cpp layers through the OpenGL shaders.
+on the same machine. These commands use llama.cpp's CPU backend. To split matrix products across
+the CPU and iGPU, add `--native build/native/libggml-helixcore.so` after
+[building the native plugin](native/README.md). The native guide also covers
+embedding and multimodal endpoints.
 
 For clients with an OpenAI-compatible custom endpoint, including ISOSculpt
 builds that expose this setting, use these values.

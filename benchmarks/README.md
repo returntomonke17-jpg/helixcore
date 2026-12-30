@@ -86,3 +86,8 @@ helixcore chat-bench path/to/model.gguf --server path/to/llama-server --threads 
 ```
 
 See [installation and model links](../INTEGRATION.md).
+
+## Native ggml backend
+
+[See the 0.5 measurements](native.md) for CPU and hybrid prompt processing,
+chat comparisons with 0.4, MiniLM, SmolVLM and the 27-format recovery test.

@@ -1,0 +1,114 @@
+# Native ggml backend for Linux
+
+HelixCore registers an out-of-tree ggml accelerator. The ggml scheduler can
+assign it dense matrix products from a GGUF model. Each eligible product
+runs on both processors. The host's CPU backend handles the rest of the graph.
+
+This version targets the shared-library [llama.cpp b13815 release](https://github.com/ggml-org/llama.cpp/releases/tag/b13815)
+on Linux x86-64. It checks ggml API 3 and commit 68ce80193. The plugin uses
+internal ggml structures. Recheck them and rerun the tests when porting to a
+different build. An incompatible plugin can be rejected while the CPU server
+still runs. Check the counters below.
+
+## Build
+
+Use a C11 compiler, Mesa EGL and desktop OpenGL development headers. On
+Ubuntu these are provided by build-essential, libegl-dev and libgl-dev.
+The CPU plugin and ggml shared libraries must stay beside llama-server.
+Extract the Ubuntu x64 archive from the linked release and set BIN to its
+directory containing the executables. From the HelixCore checkout run
+
+```sh
+git clone --depth 1 --branch b13815 https://github.com/ggml-org/llama.cpp.git ../llama-b13815
+BIN=/path/to/llama-b13815
+native/build.sh ../llama-b13815 "$BIN"
+native/test.sh "$BIN"
+```
+
+The Python wheel supplies the launcher. Build the native library separately.
+On the configured ThinkPad it is already in `~/helixcore/build/native`, and
+the matching server is in `~/helixcore/.venv/chat/bin`. The build there uses
+a private Zig C compiler and locally extracted Ubuntu development headers.
+No system driver changes are needed on that machine.
+
+## Run
+
+```sh
+cd ~/helixcore
+source .venv/bin/activate
+BIN="$PWD/.venv/chat/bin"
+PLUGIN="$PWD/build/native/libggml-helixcore.so"
+helixcore serve .venv/chat/qwen.gguf --server "$BIN/llama-server" --threads 4 --native "$PLUGIN"
+```
+
+The default server accepts chat on loopback at
+`http://127.0.0.1:1234/v1/chat/completions`. For a short prompt that
+exercises both processors, pass `--min-batch 16`. To use the plugin outside
+Python, supply it to a compatible llama.cpp executable directly.
+
+```sh
+LD_LIBRARY_PATH="$BIN" GGML_BACKEND_PATH="$PLUGIN" \
+  "$BIN/llama-bench" -m .venv/chat/smol.gguf -ngl 0 -t 4 -p 128,512 -n 0 -r 3
+```
+
+Keep operation offloading enabled. The accelerator uses CPU-accessible
+buffers, so it works with zero GPU layers. Look for a `helixcore: hybrid`
+line and a positive `matmuls` count on exit. A loaded plugin alone does
+not prove execution. Counts cover the process lifetime, including warmup
+and any tool probes. `helixcore chat-bench` also reports these statistics.
+
+| Launcher flag | Environment for direct llama.cpp | Default | Meaning |
+|---|---|---:|---|
+| `--gpu-percent` | `HELIX_GPU_PERCENT` | 12 | Requested fraction of output channels, 1–95%, aligned to four and capped by staging space |
+| `--min-batch` | `HELIX_MIN_BATCH` | 128 | Minimum token columns per multiplication, 1–2048 |
+| Inherited | `HELIX_CACHE_MB` | 128 | MiB budget per backend for weight snapshots and texture payloads, 0–512 |
+
+Keep short batches on the CPU for lower overhead. The threshold applies to
+the actual tensor, which may differ from the total context length. A setting
+of 1 includes eligible single-token operations and can be much slower.
+The cache is additional to the model, KV cache, CPU scratch space, graphics
+driver overhead and temporary textures. Set its budget to zero to disable it.
+
+## Model coverage
+
+- Chat and text generation use the model support and tokenizer in llama.cpp.
+- To serve mean-pooled text embeddings add `--embeddings` with an encoder GGUF.
+  Use `/v1/embeddings` or `ChatServer(..., embeddings=True).embed(["text"])`.
+- For a compatible vision-language model add `--mmproj path/to/projector.gguf`.
+  Use the matching projector and the OpenAI-compatible multimodal messages format.
+  A positive count shows hybrid work in the process, not necessarily the projector.
+- [The model probe](../examples/native_models.py) compares both paths. The
+  model directory must contain bin/llama-server, MiniLM renamed to minilm.gguf
+  and both Q8_0 SmolVLM files with their original names. See
+  [ThinkPad results](../benchmarks/native.md) for model links.
+
+The plugin accepts contiguous 2-D GGML_OP_MUL_MAT with FP32 activations and
+output, CPU-supported weights that are FP32 or have a ggml float converter,
+and no extra scaling tensors or special hints. Inner and output dimensions
+must be multiples of four from 32 to 16,384. Input and output activations
+each have a 4,194,304-element limit and weights a 16,777,216-element limit.
+The scheduler retains other kernels, shapes, routed experts and formats on
+its usual backends. This cannot add an architecture, modality or file format
+missing from the host. The Python DiT and PyTorch paths remain independent.
+
+## Execution and recovery
+
+The shader computes four tokens by four channels per fragment. The backend
+uploads a portion of the weights decoded into FP32, flushes the graphics
+queue, runs the other channels with ggml CPU kernels, then interleaves the
+results. Quantized CPU dot products and GPU FP32 dot products can differ.
+Greedy replies can change even with a fixed seed. Cached weights are compared
+byte for byte before reuse. Cache misses beyond budget use transient textures.
+
+The first dispatch checks the hardware renderer and runs a known matrix
+through the shader. Recoverable GL errors, unavailable hardware, staging
+allocation failures and nonfinite GPU output disable the GPU for that backend
+and retry the entire operation on CPU. The native test suite also forces
+Mesa software rendering to verify recovery. It checks 27 weight formats,
+odd token counts, weight mutation, cache reuse and CPU-only scheduling.
+
+The foreground `helixcore serve` launcher restarts once without the plugin
+after common native fault signals. It cannot restore an interrupted request,
+prevent driver hangs or guarantee successful execution under memory pressure.
+The benchmark and Python context manager report failures rather than hiding
+them with a process restart. Use trusted models and native libraries.

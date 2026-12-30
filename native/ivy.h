@@ -7,6 +7,7 @@
 
 struct ivy_input {
     atomic_int next_row;
+    int end_row;
     char pad[64];
     int8_t codes[32768];
     int16_t sums[32768 / 32];
@@ -189,9 +190,9 @@ static IVY void ivy_tail(struct ggml_tensor *dst, int ith, int nth, void *data) 
     // Stream consecutive tiles and let the first idle worker take the next tile.
     for (;;) {
         int lo = atomic_fetch_add_explicit(&input->next_row, tile, memory_order_relaxed);
-        if (lo >= w->ne[1])
+        if (lo >= input->end_row)
             break;
-        int end = lo + tile < w->ne[1] ? lo + tile : w->ne[1];
+        int end = lo + tile < input->end_row ? lo + tile : input->end_row;
         for (int r = lo; r < end; r++) {
             const uint8_t *row = (const uint8_t *)w->data + r * w->nb[1];
             ((float *)dst->data)[r] = w->type == GGML_TYPE_Q4_K   ? dot4(row, data, w->ne[0])

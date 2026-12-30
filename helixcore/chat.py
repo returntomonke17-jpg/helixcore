@@ -23,7 +23,7 @@ class ChatServer:
 
     def __init__(self, model, *, server="llama-server", threads=2, port=1234, context=4096,
                  native=None, gpu_percent=12, min_batch=128, decode_percent=0, adaptive=False,
-                 embeddings=False, mmproj=None, ivy=False, attention_percent=0,
+                 embeddings=False, mmproj=None, ivy=False, attention_percent=0, cpu_lead=0,
                  direct_q4=False, direct_kv=False, kv_cache=None, kv_budget_mib=None,
                  prompt_cache_mib=None, request_timeout=180):
         binary = shutil.which(str(server))
@@ -54,6 +54,8 @@ class ChatServer:
             raise ValueError("decode percentage must be 0..50 and requires a native plugin")
         if adaptive and not decode_percent:
             raise ValueError("adaptive scheduling requires a positive decode percentage")
+        if type(cpu_lead) is not int or not 0 <= cpu_lead <= 75 or (cpu_lead and not (ivy and decode_percent)):
+            raise ValueError("CPU lead must be 0..75 and requires Ivy kernels and GPU decoding")
         if ivy and not native:
             raise ValueError("Ivy Bridge kernels require a native plugin")
         if not 0 <= attention_percent <= 50 or (attention_percent and not native):
@@ -99,7 +101,7 @@ class ChatServer:
                             HELIX_ADAPTIVE="1" if adaptive else "0",
                             HELIX_DIRECT_KV="1" if direct_kv else "0",
                             HELIX_DIRECT_Q4="1" if direct_q4 else "0",
-                            HELIX_IVY="1" if ivy else "0", HELIX_ATTN_PERCENT=str(attention_percent))
+                            HELIX_CPU_LEAD=str(cpu_lead), HELIX_IVY="1" if ivy else "0", HELIX_ATTN_PERCENT=str(attention_percent))
         if sys.platform.startswith("linux"):
             libs = self.env.get("LD_LIBRARY_PATH")
             self.env["LD_LIBRARY_PATH"] = str(self.binary.parent) + (":" + libs if libs else "")
@@ -183,7 +185,7 @@ class ChatServer:
 def _native_stats(log):
     stats = dict(matmuls=0, gpu_rows=0, cpu_rows=0, retries=0, cache_hits=0, cache_bytes=0, vectors=0,
                  cpu_vectors=0, selected_rows=0, plan_hits=0, submit_us=0, collect_us=0, gaps=0,
-                 steady_gpu=0, steady_cpu=0, projection_us=0,
+                 steady_gpu=0, steady_cpu=0, projection_us=0, lead_us=0, lead_calls=0,
                  ivy_calls=0, q4_calls=0, kv_calls=0, attn_calls=0, attn_rows=0, kv_bytes=0, kv_skipped=0)
     for line in log:
         if line.startswith(b"helixcore: renderer="):

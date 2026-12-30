@@ -1,4 +1,4 @@
-# HelixCore 0.13
+# HelixCore 0.14
 
 **Local AI inference for older laptops with integrated graphics.**
 
@@ -27,7 +27,14 @@ multiplications between the CPU and the iGPU. We've tested text generation,
 embeddings and a vision-language request on the HD 4000. Single-token decoding
 uses the CPU by default. The plugin requires llama.cpp b13815.
 
-**Smaller HD 4000 weight cache.** For Qwen2.5-7B, the new Q6_K layout
+**CPU and GPU overlap.** The native backend can score part of the CPU
+rows before submitting the GPU work. With Qwen2.5-7B on the T431s,
+`--ivy --decode-percent 8 --cpu-lead 20` matched CPU throughput within
+0.1% at 2,086 cached tokens and trailed by 1.6% at 3,594. CPU decoding
+remains the default. See [the measured tradeoffs](benchmarks/overlap.md)
+and [how to tune submission](native/README.md#staggering-gpu-submission).
+
+**Smaller HD 4000 weight cache in 0.13.** For Qwen2.5-7B, the new Q6_K layout
 reduced sampled i915 resident memory from 74.94 to 60.69 MiB at a fixed
 12% vocabulary share. Adaptive mode now measures how long the CPU waits
 for GPU output. [Matched tests at two cache depths](benchmarks/bandwidth.md)

@@ -35,6 +35,18 @@ class Native(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.client(native="missing.so")
 
+    def test_staggered_submission(self):
+        self.assertEqual(self.client(native=__file__).env["HELIX_CPU_LEAD"], "0")
+        for value in (10, 75):
+            server = self.client(native=__file__, ivy=True, decode_percent=12, cpu_lead=value)
+            self.assertEqual(server.env["HELIX_CPU_LEAD"], str(value))
+        for value in (-1, 76, 1.5, True):
+            with self.assertRaises(ValueError):
+                self.client(native=__file__, ivy=True, decode_percent=12, cpu_lead=value)
+        for flags in ({"ivy": True}, {"decode_percent": 12}):
+            with self.assertRaises(ValueError):
+                self.client(native=__file__, cpu_lead=10, **flags)
+
     def test_ivy_attention(self):
         client = self.client(native=__file__, ivy=True, decode_percent=8, attention_percent=12)
         self.assertEqual(client.env["HELIX_IVY"], "1")
@@ -58,7 +70,7 @@ class Native(unittest.TestCase):
                          b"helixcore: readback medians_us 0=0 4096=35\n"
                          b"helixcore: matmuls=3 gpu_rows=8 cpu_rows=20 retries=0 cache_hits=1 "
                          b"cache_bytes=128 vectors=2 cpu_vectors=3 selected_rows=4096 "
-                         b"plan_hits=2 submit_us=67 collect_us=99 gaps=1 ivy_calls=3 attn_calls=1 attn_rows=12 kv_bytes=100 kv_skipped=50 kv_calls=28 steady_gpu=9 steady_cpu=1 projection_us=7444\n"
+                         b"plan_hits=2 submit_us=67 collect_us=99 gaps=1 ivy_calls=3 attn_calls=1 attn_rows=12 kv_bytes=100 kv_skipped=50 kv_calls=28 steady_gpu=9 steady_cpu=1 projection_us=7444 lead_us=453 lead_calls=2\n"
                          b"helixcore: matmuls=0 gpu_rows=0 cpu_rows=0 retries=1\n")
         stats = _native_stats(log)
         self.assertEqual(stats["matmuls"], 3)
@@ -71,6 +83,8 @@ class Native(unittest.TestCase):
         self.assertEqual(stats["intervals_us"], [{"selected": 4096, "0": 2010, "4096": 1800}])
         self.assertEqual(stats["plan_hits"], 2)
         self.assertEqual(stats["ivy_calls"], 3)
+        self.assertEqual(stats["lead_us"], 453)
+        self.assertEqual(stats["lead_calls"], 2)
         self.assertEqual(stats["attn_calls"], 1)
         self.assertEqual(stats["projections_us"], [{"0": 750, "4096": 640}])
         self.assertEqual(stats["readback_us"], [{"0": 0, "4096": 35}])

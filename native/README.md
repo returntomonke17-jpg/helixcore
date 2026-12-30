@@ -192,6 +192,30 @@ the 0.13 adaptive test replace the last line with
 The scheduler can choose CPU while keeping the full cache allocated.
 Compare total token latency on your own machine.
 
+## Staggering GPU submission
+
+To try the [0.14 overlap test](../benchmarks/overlap.md), change the last
+line of the command above to `--decode-percent 12 --cpu-lead 10`.
+For an immediate launch use `--decode-percent 12` alone. For CPU only
+remove both flags. The Python argument is `cpu_lead`, and the plugin
+environment variable is `HELIX_CPU_LEAD`.
+
+The lead percentage (0–75, default 0) applies to the CPU portion of the
+vocabulary projection after assigning GPU rows. It requires `--ivy` and
+a positive GPU share. On Ivy-capable CPUs the first phase scores whole
+256-row tiles, rounded down. The backend then queues the GPU prefix and
+runs the remaining CPU tiles using the same graph and quantized input.
+Both phases write directly into their final row ranges. No worker sleeps
+to create the delay. CPU probes, direct Q4_K and standard ggml fallback
+use a single CPU phase. With adaptive mode the same lead percentage
+applies to each hybrid candidate.
+
+`lead_calls` counts nonempty first phases and `lead_us` measures the
+cumulative time before the deferred GL call once the CPU plan is ready.
+This time is included in `projection_us` and excluded from `submit_us`.
+A long lead can leave too little CPU work to hide GPU latency. Check
+`collect_us` and compare whole-token rates before enabling it.
+
 ## Ivy Bridge CPU kernels
 
 Use `--ivy` alone for CPU vocabulary scoring or add `--decode-percent 8` for a GPU split with the experimental

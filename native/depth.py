@@ -42,11 +42,12 @@ def run(args, directory):
         direct_kv = mode.endswith("+kv") or (bool(args.compare_splits) and mode != "cpu")
         plugin = args.previous if mode == "previous" else args.native
         percent = (8 if mode == "previous" else args.percent) if hybrid else 0
+        lead = args.cpu_lead if hybrid and mode != "previous" else 0
         client = ChatServer(args.model, server=args.server, context=4096, threads=4,
                             kv_cache="q8_0", prompt_cache_mib=0, request_timeout=1800,
                             native=None if mode == "cpu" else plugin,
                             direct_q4=mode != "cpu", direct_kv=direct_kv,
-                            decode_percent=percent,
+                            decode_percent=percent, cpu_lead=lead,
                             ivy=hybrid or mode == "ivy", adaptive=hybrid and mode != "fixed",
                             min_batch=2048)
         if args.compare_splits:
@@ -87,7 +88,9 @@ def run(args, directory):
             raise RuntimeError("CPU control did not stay on CPU")
         if mode == "fixed" and client.stats["steady_gpu"] != client.stats["ivy_calls"]:
             raise RuntimeError("fixed GPU split did not run on every projection")
-        results.append(dict(mode=mode, percent=percent, warmup=runs[0], samples=runs[1:], native=client.stats))
+        if lead and not client.stats["lead_calls"]:
+            raise RuntimeError("staggered submission did not run")
+        results.append(dict(mode=mode, cpu_lead=lead, percent=percent, warmup=runs[0], samples=runs[1:], native=client.stats))
         print(mode, [r["timings"]["predicted_per_second"] for r in runs], file=sys.stderr)
     return dict(context=4096, kv_cache="q8_0", objects=args.objects,
                 cache_mib=args.cache_mib if args.compare_splits else None,
@@ -105,11 +108,14 @@ if __name__ == "__main__":
     parser.add_argument("--restore", type=Path, help="Trusted snapshot of this exact model and prompt")
     parser.add_argument("--objects", type=int, default=164)
     parser.add_argument("--compare-splits", nargs="+", choices=["cpu", "ivy", "adaptive", "fixed", "previous"])
+    parser.add_argument("--cpu-lead", type=int, default=0)
     parser.add_argument("--percent", type=int, default=8)
     parser.add_argument("--cache-mib", type=int, default=128)
     parser.add_argument("--previous", help="0.11 plugin for the previous 8 percent adaptive profile")
     parser.add_argument("--save", type=Path, help="Save a new trusted prefix file for repeated tests")
     args = parser.parse_args()
+    if not 0 <= args.cpu_lead <= 75:
+        parser.error("CPU lead must be 0..75")
     if args.save and args.restore:
         parser.error("choose either --save or --restore")
     if not 164 <= args.objects <= 300 or not 1 <= args.percent <= 50 or not 1 <= args.cache_mib <= 512:

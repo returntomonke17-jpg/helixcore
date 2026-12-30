@@ -35,6 +35,8 @@ struct hc {
     struct execution kv_exec;
     struct ggml_tensor *kv_job;
     int n_threads;
+    int lead;
+    unsigned long long lead_ns, lead_calls;
     unsigned long long reuses, submit_ns, collect_ns;
     struct saved_weight cache[512];
     size_t used, limit;
@@ -215,7 +217,9 @@ static void release_exec(struct hc *h, struct execution *e) {
     *e = (struct execution){0};
 }
 
-static bool execute_tail(struct hc *h, struct ggml_tensor *t, int first) {
+static uint64_t now_ns(void);
+
+static bool execute_tail(struct hc *h, struct ggml_tensor *t, int first, const float *deferred) {
     struct ggml_tensor *w = t->src[0], *x = t->src[1];
     struct execution *e = &h->exec[h->plan.count ? (h->vectors ? h->plan.next : h->plan.count - 1) : 0];
     bool q4 = w->type == GGML_TYPE_Q4_K;
@@ -260,6 +264,26 @@ static bool execute_tail(struct hc *h, struct ggml_tensor *t, int first) {
     e->y->data = (float *)t->data + first;
     if (q4 || h->ivy) {
         atomic_store_explicit(&h->input.next_row, 0, memory_order_relaxed);
+        h->input.end_row = rows;
+        if (deferred) {
+            // Reuse the same graph and row addresses across both phases.
+            // The plan joins its workers before we move the tile boundary.
+            int head = (int)((int64_t)rows * h->lead / 100 / 256) * 256;
+            uint64_t before = now_ns();
+            if (head) {
+                h->input.end_row = head;
+                if (ggml_backend_graph_plan_compute(h->cpu, e->plan) != GGML_STATUS_SUCCESS)
+                    return false;
+                atomic_store_explicit(&h->input.next_row, head, memory_order_relaxed);
+                h->input.end_row = rows;
+                h->lead_calls++;
+            }
+            uint64_t submit = now_ns();
+            h->lead_ns += submit - before;
+            if (!gl_vector_submit(h->gl, deferred, first))
+                return false;
+            h->submit_ns += now_ns() - submit;
+        }
         if (q4)
             h->q4_calls++;
         else
@@ -460,7 +484,7 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
     if ((rows || h->ivy) && !round_input(rounded, x->data, h->output_k, h->q8, h->ivy ? &h->input : NULL))
         return false;
     if (!rows) {
-        if (!execute_tail(h, t, 0))
+        if (!execute_tail(h, t, 0, NULL))
             return false;
         plan->last_cost = now_ns() - start;
         h->projection_ns += plan->last_cost;
@@ -470,11 +494,12 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
         h->cpu_rows += w->ne[1];
         return true;
     }
-    if (!gl_vector_submit(h->gl, rounded, rows))
+    bool defer = h->ivy && h->lead;
+    if (!defer && !gl_vector_submit(h->gl, rounded, rows))
         return false;
     h->submit_ns += now_ns() - start;
     float *out = t->data;
-    if (!execute_tail(h, t, rows))
+    if (!execute_tail(h, t, rows, defer ? rounded : NULL))
         return false;
     uint64_t wait = now_ns();
     if (!gl_vector_collect(h->gl, out))
@@ -632,7 +657,7 @@ static enum ggml_status dispatch(ggml_backend_t backend, struct ggml_cgraph *gra
         if (!supports(backend->device, t) || !t->data || !t->src[0]->data || !t->src[1]->data)
             return GGML_STATUS_FAILED;
         if (direct4(t)) {
-            if (prepare4(&h->input, t->src[1]->data, t->src[0]->ne[0]) && execute_tail(h, t, 0))
+            if (prepare4(&h->input, t->src[1]->data, t->src[0]->ne[0]) && execute_tail(h, t, 0, NULL))
                 continue;
             enum ggml_status status = cpu_part(h, t, 0, t->data);
             h->retries++;
@@ -674,17 +699,17 @@ static enum ggml_status compute(ggml_backend_t backend, struct ggml_cgraph *grap
 
 static void destroy(ggml_backend_t backend) {
     struct hc *h = backend->context;
-    fprintf(
-        stderr,
-        "helixcore: matmuls=%llu gpu_rows=%llu cpu_rows=%llu retries=%llu cache_hits=%llu "
-        "cache_bytes=%zu vectors=%llu cpu_vectors=%llu selected_rows=%d plan_hits=%llu submit_us=%llu "
-        "collect_us=%llu gaps=%llu ivy_calls=%llu attn_calls=%llu attn_rows=%llu kv_bytes=%llu "
-        "kv_skipped=%llu q4_calls=%llu kv_calls=%llu steady_gpu=%llu steady_cpu=%llu projection_us=%llu\n",
-        h->calls, h->gpu_rows, h->cpu_rows, h->retries, h->hits, h->used, h->vectors, h->cpu_vectors,
-        h->plan.count ? h->plan.rows[h->plan.best] : h->output_rows, h->reuses, h->submit_ns / 1000,
-        h->collect_ns / 1000, (unsigned long long)h->plan.gaps, h->ivy_calls, h->attn_calls, h->attn_rows,
-        h->kv_bytes, h->kv_skipped, h->q4_calls, h->kv_calls, h->steady_gpu, h->steady_cpu,
-        h->projection_ns / 1000);
+    fprintf(stderr,
+            "helixcore: matmuls=%llu gpu_rows=%llu cpu_rows=%llu retries=%llu cache_hits=%llu "
+            "cache_bytes=%zu vectors=%llu cpu_vectors=%llu selected_rows=%d plan_hits=%llu submit_us=%llu "
+            "collect_us=%llu gaps=%llu ivy_calls=%llu attn_calls=%llu attn_rows=%llu kv_bytes=%llu "
+            "kv_skipped=%llu q4_calls=%llu kv_calls=%llu steady_gpu=%llu steady_cpu=%llu projection_us=%llu "
+            "lead_calls=%llu lead_us=%llu\n",
+            h->calls, h->gpu_rows, h->cpu_rows, h->retries, h->hits, h->used, h->vectors, h->cpu_vectors,
+            h->plan.count ? h->plan.rows[h->plan.best] : h->output_rows, h->reuses, h->submit_ns / 1000,
+            h->collect_ns / 1000, (unsigned long long)h->plan.gaps, h->ivy_calls, h->attn_calls, h->attn_rows,
+            h->kv_bytes, h->kv_skipped, h->q4_calls, h->kv_calls, h->steady_gpu, h->steady_cpu,
+            h->projection_ns / 1000, h->lead_calls, h->lead_ns / 1000);
     release_exec(h, &h->kv_exec);
     for (int i = 0; i < 8; i++)
         release_exec(h, &h->q4_exec[i]);
@@ -740,6 +765,7 @@ static ggml_backend_t init(ggml_backend_dev_t dev, const char *params) {
     }
     ggml_backend_dev_t cpu = ggml_backend_get_device(h->cpu);
     atomic_init(&h->input.next_row, 0);
+    h->lead = setting("HELIX_CPU_LEAD", 0, 75);
     h->ivy = setting("HELIX_IVY", 0, 1) && ivy_available();
     h->threads = (ggml_backend_set_n_threads_t)ggml_backend_reg_get_proc_address(
         cpu->reg, "ggml_backend_set_n_threads");

@@ -1,0 +1,60 @@
+import argparse
+import json
+
+from .bench import benchmark, split_benchmark, tune_benchmark
+from .runtime import doctor, run
+from .chat import ChatServer, chat_benchmark
+from .dit import dit_benchmark
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="helixcore")
+    subs = parser.add_subparsers(dest="command", required=True)
+    subs.add_parser("doctor")
+    bench = subs.add_parser("bench")
+    bench.add_argument("--size", type=int, default=256)
+    bench.add_argument("--repeats", type=int, default=5)
+    split = subs.add_parser("split-bench")
+    split.add_argument("--size", type=int, default=512)
+    split.add_argument("--repeats", type=int, default=5)
+    tune = subs.add_parser("tune-bench")
+    tune.add_argument("--size", type=int, default=1024)
+    tune.add_argument("--repeats", type=int, default=5)
+    dit = subs.add_parser("dit-bench", help="Time a seeded diffusion transformer forward pass")
+    dit.add_argument("--side", type=int, default=64)
+    dit.add_argument("--repeats", type=int, default=5)
+    dit.add_argument("--backend", choices=["cpu", "opengl"], default="opengl")
+    for name in ("serve", "chat-bench"):
+        chat = subs.add_parser(name)
+        chat.add_argument("model", help="Local GGUF file")
+        chat.add_argument("--server", default="llama-server", help="Path to the llama.cpp server")
+        chat.add_argument("--port", type=int, default=1234)
+        if name == "serve":
+            chat.add_argument("--threads", type=int, default=2)
+            chat.add_argument("--context", type=int, default=4096)
+        else:
+            chat.add_argument("--repeats", type=int, default=3)
+            chat.add_argument("--threads", type=int, nargs="+", default=[1, 2, 4])
+    infer = subs.add_parser("run")
+    infer.add_argument("model")
+    infer.add_argument("data")
+    infer.add_argument("output")
+    infer.add_argument("--backend", choices=["auto", "cpu"], default="auto")
+    infer.add_argument("--threads", type=int)
+    infer.add_argument("--repeats", type=int, default=5)
+    infer.add_argument("--timeout", type=int, default=300)
+    args = vars(parser.parse_args())
+    command = args.pop("command")
+    try:
+        if command == "serve":
+            return ChatServer(**args).serve()
+        commands = {"doctor": doctor, "bench": benchmark, "split-bench": split_benchmark,
+                    "tune-bench": tune_benchmark, "run": run,
+                    "dit-bench": dit_benchmark, "chat-bench": chat_benchmark}
+        print(json.dumps(commands[command](**args), indent=2))
+    except (ValueError, RuntimeError, OSError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

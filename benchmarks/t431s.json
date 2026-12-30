@@ -1,0 +1,497 @@
+[
+  {
+    "device": "Mesa Intel(R) HD Graphics 4000 (IVB GT2) / 4.2 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1",
+    "tokens": 256,
+    "width": 64,
+    "repeats": 7,
+    "trials": [
+      {
+        "gpu_rows": 0,
+        "workers": 1,
+        "median_ms": 1.8758800001705822,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 0,
+        "workers": 2,
+        "median_ms": 1.3204270003370766,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 32,
+        "workers": 1,
+        "median_ms": 1.7013959995892947,
+        "max_abs_error": 4.172325134277344e-07
+      },
+      {
+        "gpu_rows": 32,
+        "workers": 2,
+        "median_ms": 1.8467679997229425,
+        "max_abs_error": 4.172325134277344e-07
+      },
+      {
+        "gpu_rows": 64,
+        "workers": 1,
+        "median_ms": 2.241302000129508,
+        "max_abs_error": 4.172325134277344e-07
+      },
+      {
+        "gpu_rows": 64,
+        "workers": 2,
+        "median_ms": 1.7488560001766018,
+        "max_abs_error": 4.172325134277344e-07
+      },
+      {
+        "gpu_rows": 96,
+        "workers": 1,
+        "median_ms": 1.4425209997170896,
+        "max_abs_error": 4.172325134277344e-07
+      },
+      {
+        "gpu_rows": 96,
+        "workers": 2,
+        "median_ms": 1.3577820000136853,
+        "max_abs_error": 4.172325134277344e-07
+      },
+      {
+        "gpu_rows": 128,
+        "workers": 1,
+        "median_ms": 1.7165550002573582,
+        "max_abs_error": 4.76837158203125e-07
+      },
+      {
+        "gpu_rows": 128,
+        "workers": 2,
+        "median_ms": 1.6867019999153854,
+        "max_abs_error": 4.76837158203125e-07
+      },
+      {
+        "gpu_rows": 160,
+        "workers": 1,
+        "median_ms": 1.9236869998167094,
+        "max_abs_error": 4.76837158203125e-07
+      },
+      {
+        "gpu_rows": 160,
+        "workers": 2,
+        "median_ms": 1.94354299992483,
+        "max_abs_error": 4.76837158203125e-07
+      },
+      {
+        "gpu_rows": 256,
+        "workers": 1,
+        "median_ms": 2.5156779997814738,
+        "max_abs_error": 4.76837158203125e-07
+      }
+    ],
+    "fastest": {
+      "gpu_rows": 0,
+      "workers": 2,
+      "median_ms": 1.3204270003370766,
+      "max_abs_error": 2.682209014892578e-07
+    },
+    "held_out_ms": {
+      "selected": 1.188584999908926,
+      "opengl": 2.767122000022937,
+      "cpu": 1.188584999908926
+    },
+    "held_out_max_abs_error": 4.76837158203125e-07,
+    "speedup_vs_single": 1.0
+  },
+  {
+    "device": "Mesa Intel(R) HD Graphics 4000 (IVB GT2) / 4.2 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1",
+    "tokens": 512,
+    "width": 64,
+    "repeats": 7,
+    "trials": [
+      {
+        "gpu_rows": 0,
+        "workers": 1,
+        "median_ms": 4.521229999681964,
+        "max_abs_error": 1.862645149230957e-07
+      },
+      {
+        "gpu_rows": 0,
+        "workers": 2,
+        "median_ms": 3.419513000153529,
+        "max_abs_error": 1.862645149230957e-07
+      },
+      {
+        "gpu_rows": 64,
+        "workers": 1,
+        "median_ms": 6.222530000286497,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 64,
+        "workers": 2,
+        "median_ms": 3.0214640000849613,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 128,
+        "workers": 1,
+        "median_ms": 4.28918599982353,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 128,
+        "workers": 2,
+        "median_ms": 2.876803999697586,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 192,
+        "workers": 1,
+        "median_ms": 3.4636440000213042,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 192,
+        "workers": 2,
+        "median_ms": 3.6805700001423247,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 256,
+        "workers": 1,
+        "median_ms": 4.1618219997872075,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 256,
+        "workers": 2,
+        "median_ms": 4.375108000203909,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 320,
+        "workers": 1,
+        "median_ms": 5.093338999813568,
+        "max_abs_error": 2.8312206268310547e-07
+      },
+      {
+        "gpu_rows": 320,
+        "workers": 2,
+        "median_ms": 5.109960000027058,
+        "max_abs_error": 2.8312206268310547e-07
+      },
+      {
+        "gpu_rows": 512,
+        "workers": 1,
+        "median_ms": 7.635327999651054,
+        "max_abs_error": 2.8312206268310547e-07
+      }
+    ],
+    "fastest": {
+      "gpu_rows": 128,
+      "workers": 2,
+      "median_ms": 2.876803999697586,
+      "max_abs_error": 2.682209014892578e-07
+    },
+    "held_out_ms": {
+      "selected": 2.9084010002407013,
+      "cpu": 2.75111700011621,
+      "opengl": 7.691516999784653
+    },
+    "held_out_max_abs_error": 6.556510925292969e-07,
+    "speedup_vs_single": 0.9459207997413444
+  },
+  {
+    "device": "Mesa Intel(R) HD Graphics 4000 (IVB GT2) / 4.2 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1",
+    "tokens": 1024,
+    "width": 64,
+    "repeats": 7,
+    "trials": [
+      {
+        "gpu_rows": 0,
+        "workers": 1,
+        "median_ms": 17.826646999765217,
+        "max_abs_error": 1.9371509552001953e-07
+      },
+      {
+        "gpu_rows": 0,
+        "workers": 2,
+        "median_ms": 10.336828000163223,
+        "max_abs_error": 1.9371509552001953e-07
+      },
+      {
+        "gpu_rows": 128,
+        "workers": 1,
+        "median_ms": 16.628141999717627,
+        "max_abs_error": 4.917383193969727e-07
+      },
+      {
+        "gpu_rows": 128,
+        "workers": 2,
+        "median_ms": 9.906881000006251,
+        "max_abs_error": 4.917383193969727e-07
+      },
+      {
+        "gpu_rows": 256,
+        "workers": 1,
+        "median_ms": 14.301481000075,
+        "max_abs_error": 4.917383193969727e-07
+      },
+      {
+        "gpu_rows": 256,
+        "workers": 2,
+        "median_ms": 8.929652000006172,
+        "max_abs_error": 4.917383193969727e-07
+      },
+      {
+        "gpu_rows": 384,
+        "workers": 1,
+        "median_ms": 12.373556000056851,
+        "max_abs_error": 4.917383193969727e-07
+      },
+      {
+        "gpu_rows": 384,
+        "workers": 2,
+        "median_ms": 10.874505000174395,
+        "max_abs_error": 4.917383193969727e-07
+      },
+      {
+        "gpu_rows": 512,
+        "workers": 1,
+        "median_ms": 14.059799000278872,
+        "max_abs_error": 4.917383193969727e-07
+      },
+      {
+        "gpu_rows": 512,
+        "workers": 2,
+        "median_ms": 14.477989000170055,
+        "max_abs_error": 4.917383193969727e-07
+      },
+      {
+        "gpu_rows": 640,
+        "workers": 1,
+        "median_ms": 17.97854599999482,
+        "max_abs_error": 4.917383193969727e-07
+      },
+      {
+        "gpu_rows": 640,
+        "workers": 2,
+        "median_ms": 17.687242000192782,
+        "max_abs_error": 4.917383193969727e-07
+      },
+      {
+        "gpu_rows": 1024,
+        "workers": 1,
+        "median_ms": 27.10645300021497,
+        "max_abs_error": 4.917383193969727e-07
+      }
+    ],
+    "fastest": {
+      "gpu_rows": 256,
+      "workers": 2,
+      "median_ms": 8.929652000006172,
+      "max_abs_error": 4.917383193969727e-07
+    },
+    "held_out_ms": {
+      "selected": 8.61639999993713,
+      "cpu": 10.06402800021533,
+      "opengl": 26.26410900029441
+    },
+    "held_out_max_abs_error": 4.3213367462158203e-07,
+    "speedup_vs_single": 1.1680084490377378
+  },
+  {
+    "device": "Mesa Intel(R) HD Graphics 4000 (IVB GT2) / 4.2 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1",
+    "tokens": 2048,
+    "width": 64,
+    "repeats": 7,
+    "trials": [
+      {
+        "gpu_rows": 0,
+        "workers": 1,
+        "median_ms": 71.90071100012574,
+        "max_abs_error": 1.3783574104309082e-07
+      },
+      {
+        "gpu_rows": 0,
+        "workers": 2,
+        "median_ms": 40.90330899998662,
+        "max_abs_error": 1.3783574104309082e-07
+      },
+      {
+        "gpu_rows": 256,
+        "workers": 1,
+        "median_ms": 63.99280499999804,
+        "max_abs_error": 2.384185791015625e-07
+      },
+      {
+        "gpu_rows": 256,
+        "workers": 2,
+        "median_ms": 37.22708199984481,
+        "max_abs_error": 2.384185791015625e-07
+      },
+      {
+        "gpu_rows": 512,
+        "workers": 1,
+        "median_ms": 55.519327000183694,
+        "max_abs_error": 2.4586915969848633e-07
+      },
+      {
+        "gpu_rows": 512,
+        "workers": 2,
+        "median_ms": 33.01684200005184,
+        "max_abs_error": 2.4586915969848633e-07
+      },
+      {
+        "gpu_rows": 768,
+        "workers": 1,
+        "median_ms": 47.01692799972079,
+        "max_abs_error": 2.4586915969848633e-07
+      },
+      {
+        "gpu_rows": 768,
+        "workers": 2,
+        "median_ms": 35.62560799991843,
+        "max_abs_error": 2.4586915969848633e-07
+      },
+      {
+        "gpu_rows": 1024,
+        "workers": 1,
+        "median_ms": 39.11105499992118,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 1024,
+        "workers": 2,
+        "median_ms": 36.2418639997486,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 1280,
+        "workers": 1,
+        "median_ms": 45.72382500009553,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 1280,
+        "workers": 2,
+        "median_ms": 42.10901599981298,
+        "max_abs_error": 2.682209014892578e-07
+      },
+      {
+        "gpu_rows": 2048,
+        "workers": 1,
+        "median_ms": 60.3509379998286,
+        "max_abs_error": 2.682209014892578e-07
+      }
+    ],
+    "fastest": {
+      "gpu_rows": 512,
+      "workers": 2,
+      "median_ms": 33.01684200005184,
+      "max_abs_error": 2.4586915969848633e-07
+    },
+    "held_out_ms": {
+      "selected": 36.64053500006048,
+      "cpu": 40.67085299993778,
+      "opengl": 59.354868000355054
+    },
+    "held_out_max_abs_error": 6.556510925292969e-07,
+    "speedup_vs_single": 1.1099961558932108
+  },
+  {
+    "device": "Mesa Intel(R) HD Graphics 4000 (IVB GT2) / 4.2 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1",
+    "tokens": 4096,
+    "width": 64,
+    "repeats": 7,
+    "trials": [
+      {
+        "gpu_rows": 0,
+        "workers": 1,
+        "median_ms": 308.14752099968246,
+        "max_abs_error": 9.313225746154785e-08
+      },
+      {
+        "gpu_rows": 0,
+        "workers": 2,
+        "median_ms": 177.9634409999744,
+        "max_abs_error": 9.313225746154785e-08
+      },
+      {
+        "gpu_rows": 512,
+        "workers": 1,
+        "median_ms": 273.19444400018256,
+        "max_abs_error": 3.0547380447387695e-07
+      },
+      {
+        "gpu_rows": 512,
+        "workers": 2,
+        "median_ms": 166.43349300011323,
+        "max_abs_error": 3.0547380447387695e-07
+      },
+      {
+        "gpu_rows": 1024,
+        "workers": 1,
+        "median_ms": 237.26020599997355,
+        "max_abs_error": 3.0547380447387695e-07
+      },
+      {
+        "gpu_rows": 1024,
+        "workers": 2,
+        "median_ms": 148.0105209998328,
+        "max_abs_error": 3.0547380447387695e-07
+      },
+      {
+        "gpu_rows": 1536,
+        "workers": 1,
+        "median_ms": 202.86122400011664,
+        "max_abs_error": 3.725290298461914e-07
+      },
+      {
+        "gpu_rows": 1536,
+        "workers": 2,
+        "median_ms": 127.47973099976662,
+        "max_abs_error": 3.725290298461914e-07
+      },
+      {
+        "gpu_rows": 2048,
+        "workers": 1,
+        "median_ms": 169.38598099977753,
+        "max_abs_error": 3.725290298461914e-07
+      },
+      {
+        "gpu_rows": 2048,
+        "workers": 2,
+        "median_ms": 117.02742500028762,
+        "max_abs_error": 3.725290298461914e-07
+      },
+      {
+        "gpu_rows": 2560,
+        "workers": 1,
+        "median_ms": 130.60766600028728,
+        "max_abs_error": 3.725290298461914e-07
+      },
+      {
+        "gpu_rows": 2560,
+        "workers": 2,
+        "median_ms": 118.54780999965442,
+        "max_abs_error": 3.725290298461914e-07
+      },
+      {
+        "gpu_rows": 4096,
+        "workers": 1,
+        "median_ms": 138.89835800000583,
+        "max_abs_error": 3.725290298461914e-07
+      }
+    ],
+    "fastest": {
+      "gpu_rows": 2048,
+      "workers": 2,
+      "median_ms": 117.02742500028762,
+      "max_abs_error": 3.725290298461914e-07
+    },
+    "held_out_ms": {
+      "selected": 115.69042499968418,
+      "cpu": 178.50976699992316,
+      "opengl": 138.9334349996716
+    },
+    "held_out_max_abs_error": 4.023313522338867e-07,
+    "speedup_vs_single": 1.2009069462753799
+  }
+]

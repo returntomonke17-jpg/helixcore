@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "helixcore"
+version = "0.4.0"
+description = "CPU-first inference for older laptops"
+requires-python = ">=3.9,<3.15"
+dependencies = ["numpy>=1.23,<3"]
+
+[project.optional-dependencies]
+torch = ["torch>=2.0"]
+gl = ["moderngl>=5.10"]
+gpu = ["pyopencl>=2024.1"]
+onnx = ["opencv-python-headless>=4.11"]
+dev = ["onnx>=1.17", "opencv-python-headless>=4.11"]
+
+[project.scripts]
+helixcore = "helixcore.__main__:main"
+
+[tool.setuptools]
+packages = ["helixcore"]
+
+[tool.setuptools.package-data]
+helixcore = ["*.cl"]

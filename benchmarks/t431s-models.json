@@ -1,0 +1,154 @@
+{
+  "smol": {
+    "model": "smol.gguf",
+    "repeats": 3,
+    "trials": [
+      {
+        "threads": 1,
+        "decode_tokens_s": 37.65647047994217,
+        "response_s": 1.5495147879996694,
+        "reply": "A 3D mesh is a mathematical representation of a three-dimensional object, typically consisting of a set of vertices connected by edges, which are used to create a solid object.",
+        "finish": "stop",
+        "tool_call": false
+      },
+      {
+        "threads": 2,
+        "decode_tokens_s": 52.97911886895467,
+        "response_s": 1.00873042000012,
+        "reply": "A 3D mesh is a mathematical representation of a three-dimensional object, typically consisting of a set of vertices connected by edges, which are used to create a solid object.",
+        "finish": "stop",
+        "tool_call": false
+      },
+      {
+        "threads": 4,
+        "decode_tokens_s": 68.29408952596314,
+        "response_s": 0.8689672390000851,
+        "reply": "A 3D mesh is a mathematical representation of a three-dimensional object, typically consisting of a set of vertices connected by edges, which are used to create a solid object.",
+        "finish": "stop",
+        "tool_call": false
+      }
+    ],
+    "fastest_threads": 4
+  },
+  "qwen": {
+    "model": "qwen.gguf",
+    "repeats": 3,
+    "trials": [
+      {
+        "threads": 1,
+        "decode_tokens_s": 10.507689057359686,
+        "response_s": 6.350291427999764,
+        "reply": "A 3D mesh is a three-dimensional representation of a 2D object or scene, consisting of a collection of triangles that form the surface of the object. It is used in computer graphics, animation, and modeling to create realistic ",
+        "finish": "length",
+        "tool_call": true
+      },
+      {
+        "threads": 2,
+        "decode_tokens_s": 19.383065881391307,
+        "response_s": 3.457743738999852,
+        "reply": "A 3D mesh is a three-dimensional representation of a 2D object or scene, consisting of a collection of triangles that form the surface of the object. It is used in computer graphics, animation, and modeling to create realistic ",
+        "finish": "length",
+        "tool_call": true
+      },
+      {
+        "threads": 4,
+        "decode_tokens_s": 22.35622214093648,
+        "response_s": 3.11698360399987,
+        "reply": "A 3D mesh is a three-dimensional representation of a 2D object or scene, consisting of a collection of triangles that form the surface of the object. It is used in computer graphics, animation, and modeling to create realistic ",
+        "finish": "length",
+        "tool_call": true
+      }
+    ],
+    "fastest_threads": 4
+  },
+  "dit32": {
+    "device": "Mesa Intel(R) HD Graphics 4000 (IVB GT2) / 4.2 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1",
+    "latent_side": 32,
+    "tokens": 256,
+    "repeats": 7,
+    "weights": "synthetic",
+    "median_ms": {
+      "cpu": 19.854353000027913,
+      "gl_rows_64": 21.651728000051662,
+      "gl_rows_128": 27.68976700008352,
+      "gl_rows_256": 32.395037000242155
+    },
+    "fastest": "cpu",
+    "max_abs_error": 1.9073486328125e-06
+  },
+  "dit64": {
+    "device": "Mesa Intel(R) HD Graphics 4000 (IVB GT2) / 4.2 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1",
+    "latent_side": 64,
+    "tokens": 1024,
+    "repeats": 7,
+    "weights": "synthetic",
+    "median_ms": {
+      "cpu": 101.02400300002046,
+      "gl_rows_256": 103.42574600008447,
+      "gl_rows_512": 117.42371199989066,
+      "gl_rows_1024": 147.78260299999602
+    },
+    "fastest": "cpu",
+    "max_abs_error": 2.1457672119140625e-06
+  },
+  "dit96": {
+    "device": "Mesa Intel(R) HD Graphics 4000 (IVB GT2) / 4.2 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1",
+    "latent_side": 96,
+    "tokens": 2304,
+    "repeats": 7,
+    "weights": "synthetic",
+    "median_ms": {
+      "cpu": 339.839230999587,
+      "gl_rows_576": 310.8863470001779,
+      "gl_rows_1152": 273.04635400014377,
+      "gl_rows_2304": 332.6682800002345
+    },
+    "fastest": "gl_rows_1152",
+    "max_abs_error": 2.6226043701171875e-06
+  },
+  "optimized32": {
+    "device": "Mesa Intel(R) HD Graphics 4000 (IVB GT2) / 4.2 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1",
+    "latent_side": 32,
+    "tokens": 256,
+    "repeats": 7,
+    "weights": "synthetic",
+    "median_ms": {
+      "cpu": 13.679511000191269,
+      "gl_rows_64": 15.527875999850949,
+      "gl_rows_128": 20.326971000031335,
+      "gl_rows_256": 24.810350999814546
+    },
+    "fastest": "cpu",
+    "max_abs_error": 2.1457672119140625e-06
+  },
+  "optimized64": {
+    "device": "Mesa Intel(R) HD Graphics 4000 (IVB GT2) / 4.2 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1",
+    "latent_side": 64,
+    "tokens": 1024,
+    "repeats": 7,
+    "weights": "synthetic",
+    "median_ms": {
+      "cpu": 74.56789099978778,
+      "gl_rows_256": 75.98185100005139,
+      "gl_rows_512": 94.51096200018583,
+      "gl_rows_1024": 131.37298899982852
+    },
+    "fastest": "cpu",
+    "max_abs_error": 2.384185791015625e-06
+  },
+  "optimized96": {
+    "device": "Mesa Intel(R) HD Graphics 4000 (IVB GT2) / 4.2 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1",
+    "latent_side": 96,
+    "tokens": 2304,
+    "repeats": 7,
+    "weights": "synthetic",
+    "median_ms": {
+      "cpu": 299.7004509998078,
+      "gl_rows_576": 261.8246030001501,
+      "gl_rows_1152": 222.62969400026122,
+      "gl_rows_2304": 295.05555900004765
+    },
+    "fastest": "gl_rows_1152",
+    "max_abs_error": 2.86102294921875e-06
+  }
+}

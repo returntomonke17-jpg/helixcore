@@ -19,7 +19,7 @@ struct graphics {
     GLuint readback;
     GLuint attn[3], atlas[7], attention_fb;
     int aw[7], ah[7];
-    int depth, groups;
+    int depth, groups, partial_width;
 };
 
 static const char vertex[] = "#version 330 core\n"
@@ -196,17 +196,17 @@ void gl_detach(struct graphics *g) {
         eglMakeCurrent(g->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
 }
 
-// A work item computes a 64-weight partial dot product. The second pass
+// Q6_K uses 32 weights per fragment and Q8_0 uses 64. The second pass
 // reduces partials so a single input vector still fills the execution units.
 static const char vector_shader[] =
     "#version 330 core\n"
     "uniform usampler2D codes; uniform sampler2D inputs; out float result;"
     "vec4 unpack6(uint v){return vec4((uvec4(v)>>uvec4(0,6,12,18)) & 63u)-32.;}"
     "void main(){ int x=int(gl_FragCoord.x), y=int(gl_FragCoord.y);"
-    " int first=(y*16)%textureSize(inputs,0).x;"
+    " int first=(y*8)%textureSize(inputs,0).x;"
     " float sum=0.;"
-    " for(int i=0;i<4;i++){"
-    "  uvec4 q=texelFetch(codes,ivec2(x,y*4+i),0);"
+    " for(int i=0;i<2;i++){"
+    "  uvec4 q=texelFetch(codes,ivec2(x,y*2+i),0);"
     "  uint w=(q.x>>24)|((q.y>>24)<<8)|((q.z>>24)<<16);"
     "  int j=first+4*i;"
     "  vec4 part=unpack6(q.x)*texelFetch(inputs,ivec2(j,0),0);"
@@ -255,6 +255,7 @@ bool gl_vector_init(struct graphics *g, int k, int rows, const uint32_t *packed,
     if (!bind_gl(g))
         return false;
     g->depth = k;
+    g->partial_width = scales ? 64 : 32;
     g->groups = rows / 1024;
     g->vector_program = make_program(scales ? q8_shader : vector_shader);
     g->reduce_program = make_program(reduce_shader);
@@ -265,7 +266,7 @@ bool gl_vector_init(struct graphics *g, int k, int rows, const uint32_t *packed,
     glUniform1i(glGetUniformLocation(g->vector_program, "inputs"), 1);
     glUseProgram(g->reduce_program);
     glUniform1i(glGetUniformLocation(g->reduce_program, "partials"), 2);
-    glUniform1i(glGetUniformLocation(g->reduce_program, "count"), k / 64);
+    glUniform1i(glGetUniformLocation(g->reduce_program, "count"), k / g->partial_width);
     glGenTextures(4, g->vector_tex);
     if (scales) {
         glUseProgram(g->vector_program);
@@ -278,7 +279,7 @@ bool gl_vector_init(struct graphics *g, int k, int rows, const uint32_t *packed,
         glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, 1024, g->groups * k / 32, 0, GL_RED, GL_HALF_FLOAT, scales);
     }
     glGenFramebuffers(2, g->vector_fb);
-    int heights[] = {g->groups * k / (scales ? 4 : 16), 1, g->groups * k / 64, g->groups};
+    int heights[] = {g->groups * k / (scales ? 4 : 16), 1, g->groups * k / g->partial_width, g->groups};
     GLenum formats[] = {scales ? GL_RGBA8I : GL_RGBA32UI, GL_RGBA32F, GL_R32F, GL_R32F};
     for (int i = 0; i < 4; i++) {
         glActiveTexture(GL_TEXTURE0 + i);
@@ -320,7 +321,7 @@ bool gl_vector_submit(struct graphics *g, const float *input, int rows) {
     }
     glUseProgram(g->vector_program);
     glBindFramebuffer(GL_FRAMEBUFFER, g->vector_fb[0]);
-    glViewport(0, 0, 1024, g->groups * g->depth / 64);
+    glViewport(0, 0, 1024, g->groups * g->depth / g->partial_width);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glUseProgram(g->reduce_program);
     glBindFramebuffer(GL_FRAMEBUFFER, g->vector_fb[1]);

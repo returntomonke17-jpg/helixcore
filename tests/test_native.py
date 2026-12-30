@@ -40,7 +40,12 @@ class Native(unittest.TestCase):
         self.assertEqual(client.env["HELIX_IVY"], "1")
         self.assertEqual(client.env["HELIX_ATTN_PERCENT"], "12")
         self.assertIn("-fa", client.args)
-        for flags in ({"ivy": True}, {"attention_percent": 51}, {"attention_percent": -1}):
+        with self.assertRaises(ValueError):
+            self.client(ivy=True)
+        control = self.client(native=__file__, ivy=True)
+        self.assertEqual(control.env["HELIX_DECODE_PERCENT"], "0")
+        self.assertEqual(control.env["HELIX_IVY"], "1")
+        for flags in ({"attention_percent": 51}, {"attention_percent": -1}):
             with self.assertRaises(ValueError):
                 self.client(native=__file__, **flags)
         with self.assertRaises(ValueError):
@@ -49,9 +54,10 @@ class Native(unittest.TestCase):
     def test_statistics(self):
         log = io.BytesIO(b"other messages\nhelixcore: renderer=Intel\n"
                          b"helixcore: interval selected=4096 medians_us 0=2010 4096=1800\n"
+                         b"helixcore: projection medians_us 0=750 4096=640\n"
                          b"helixcore: matmuls=3 gpu_rows=8 cpu_rows=20 retries=0 cache_hits=1 "
                          b"cache_bytes=128 vectors=2 cpu_vectors=3 selected_rows=4096 "
-                         b"plan_hits=2 submit_us=67 collect_us=99 gaps=1 ivy_calls=3 attn_calls=1 attn_rows=12 kv_bytes=100 kv_skipped=50 kv_calls=28\n"
+                         b"plan_hits=2 submit_us=67 collect_us=99 gaps=1 ivy_calls=3 attn_calls=1 attn_rows=12 kv_bytes=100 kv_skipped=50 kv_calls=28 steady_gpu=9 steady_cpu=1 projection_us=7444\n"
                          b"helixcore: matmuls=0 gpu_rows=0 cpu_rows=0 retries=1\n")
         stats = _native_stats(log)
         self.assertEqual(stats["matmuls"], 3)
@@ -65,6 +71,10 @@ class Native(unittest.TestCase):
         self.assertEqual(stats["plan_hits"], 2)
         self.assertEqual(stats["ivy_calls"], 3)
         self.assertEqual(stats["attn_calls"], 1)
+        self.assertEqual(stats["projections_us"], [{"0": 750, "4096": 640}])
+        self.assertEqual(stats["steady_gpu"], 9)
+        self.assertEqual(stats["steady_cpu"], 1)
+        self.assertEqual(stats["projection_us"], 7444)
         self.assertEqual(stats["kv_calls"], 28)
         self.assertEqual(stats["kv_skipped"], 50)
         self.assertEqual(stats["submit_us"], 67)

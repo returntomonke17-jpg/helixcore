@@ -54,8 +54,8 @@ class ChatServer:
             raise ValueError("decode percentage must be 0..50 and requires a native plugin")
         if adaptive and not decode_percent:
             raise ValueError("adaptive scheduling requires a positive decode percentage")
-        if ivy and not decode_percent:
-            raise ValueError("Ivy Bridge kernels require a positive decode percentage")
+        if ivy and not native:
+            raise ValueError("Ivy Bridge kernels require a native plugin")
         if not 0 <= attention_percent <= 50 or (attention_percent and not native):
             raise ValueError("attention percentage must be 0..50 and requires a native plugin")
         if direct_q4 and not native:
@@ -183,6 +183,7 @@ class ChatServer:
 def _native_stats(log):
     stats = dict(matmuls=0, gpu_rows=0, cpu_rows=0, retries=0, cache_hits=0, cache_bytes=0, vectors=0,
                  cpu_vectors=0, selected_rows=0, plan_hits=0, submit_us=0, collect_us=0, gaps=0,
+                 steady_gpu=0, steady_cpu=0, projection_us=0,
                  ivy_calls=0, q4_calls=0, kv_calls=0, attn_calls=0, attn_rows=0, kv_bytes=0, kv_skipped=0)
     for line in log:
         if line.startswith(b"helixcore: renderer="):
@@ -190,6 +191,9 @@ def _native_stats(log):
         if line.startswith(b"helixcore: interval selected="):
             values = re.findall(rb"(\w+)=(\d+)", line)
             stats.setdefault("intervals_us", []).append({k.decode(): int(v) for k, v in values})
+        if line.startswith(b"helixcore: projection medians_us"):
+            values = re.findall(rb"(\d+)=(\d+)", line)
+            stats.setdefault("projections_us", []).append({k.decode(): int(v) for k, v in values})
         if line.startswith(b"helixcore: matmuls="):
             for key, value in re.findall(rb"(\w+)=(\d+)", line):
                 if key.decode() in stats:

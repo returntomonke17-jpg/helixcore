@@ -24,7 +24,7 @@ def snapshot(client, directory, action):
 
 def run(args, directory):
     prefix = ("The project codename is Amber Finch. Keep it for the final question.\n" +
-              "".join(f"Object {i} is a cube with six square faces.\n" for i in range(1, 165)))
+              "".join(f"Object {i} is a cube with six square faces.\n" for i in range(1, args.objects + 1)))
     question = "Explain how to make a simple 3D mesh of a cube, step by step."
     results = []
     seed = None
@@ -35,26 +35,36 @@ def run(args, directory):
         modes = ("cpu", "packed", "packed+kv", "hybrid+kv", "hybrid")
     if args.reverse_pair:
         modes = ("hybrid+kv", "packed+kv")
+    if args.compare_splits:
+        modes = args.compare_splits
     for mode in modes:
-        hybrid = mode.startswith("hybrid")
-        direct_kv = mode.endswith("+kv")
+        hybrid = mode.startswith("hybrid") or mode in ("previous", "adaptive", "fixed")
+        direct_kv = mode.endswith("+kv") or (bool(args.compare_splits) and mode != "cpu")
+        plugin = args.previous if mode == "previous" else args.native
+        percent = (8 if mode == "previous" else args.percent) if hybrid else 0
         client = ChatServer(args.model, server=args.server, context=4096, threads=4,
                             kv_cache="q8_0", prompt_cache_mib=0, request_timeout=1800,
-                            native=None if mode == "cpu" else args.native,
+                            native=None if mode == "cpu" else plugin,
                             direct_q4=mode != "cpu", direct_kv=direct_kv,
-                            decode_percent=8 if hybrid else 0,
-                            ivy=hybrid, adaptive=hybrid, min_batch=2048)
+                            decode_percent=percent,
+                            ivy=hybrid or mode == "ivy", adaptive=hybrid and mode != "fixed",
+                            min_batch=2048)
+        if args.compare_splits:
+            client.env["HELIX_CACHE_MB"] = str(args.cache_mib)
         if mode == "cpu":
             client.env.pop("GGML_BACKEND_PATH", None)
         client.args.extend(["--slot-save-path", str(directory)])
         runs = []
         with client.running():
-            if mode == "cpu" and not args.restore:
+            if not results and not args.restore:
                 seed = client.complete([{"role": "user", "content": prefix + question}],
                                        max_tokens=1, cache_prompt=True, seed=42)
                 if seed["timings"]["prompt_n"] <= 2048:
                     raise RuntimeError("short seed")
                 snapshot(client, directory, "save")
+                if args.save:
+                    with args.save.open("xb") as out, (directory / "prefix.bin").open("rb") as src:
+                        shutil.copyfileobj(src, out)
             for _ in range(3):
                 snapshot(client, directory, "restore")
                 start = time.monotonic()
@@ -71,9 +81,17 @@ def run(args, directory):
                               or bool(client.stats.get("vectors")) != hybrid
                               or bool(client.stats.get("kv_calls")) != direct_kv):
             raise RuntimeError(client.stats)
-        results.append(dict(mode=mode, warmup=runs[0], samples=runs[1:], native=client.stats))
+        if args.compare_splits and mode != "cpu" and not client.stats["ivy_calls"]:
+            raise RuntimeError("Ivy vocabulary kernel was not used")
+        if mode == "ivy" and client.stats["steady_cpu"] != client.stats["ivy_calls"]:
+            raise RuntimeError("CPU control did not stay on CPU")
+        if mode == "fixed" and client.stats["steady_gpu"] != client.stats["ivy_calls"]:
+            raise RuntimeError("fixed GPU split did not run on every projection")
+        results.append(dict(mode=mode, percent=percent, warmup=runs[0], samples=runs[1:], native=client.stats))
         print(mode, [r["timings"]["predicted_per_second"] for r in runs], file=sys.stderr)
-    return dict(context=4096, kv_cache="q8_0", seed_timings=seed["timings"] if seed else None, results=results)
+    return dict(context=4096, kv_cache="q8_0", objects=args.objects,
+                cache_mib=args.cache_mib if args.compare_splits else None,
+                seed_timings=seed["timings"] if seed else None, results=results)
 
 
 if __name__ == "__main__":
@@ -85,7 +103,22 @@ if __name__ == "__main__":
     parser.add_argument("--reverse-pair", action="store_true",
                         help="Repeat the grouped KV pair in reverse order from a saved prefix")
     parser.add_argument("--restore", type=Path, help="Trusted snapshot of this exact model and prompt")
+    parser.add_argument("--objects", type=int, default=164)
+    parser.add_argument("--compare-splits", nargs="+", choices=["cpu", "ivy", "adaptive", "fixed", "previous"])
+    parser.add_argument("--percent", type=int, default=8)
+    parser.add_argument("--cache-mib", type=int, default=128)
+    parser.add_argument("--previous", help="0.11 plugin for the previous 8 percent adaptive profile")
+    parser.add_argument("--save", type=Path, help="Save a new trusted prefix file for repeated tests")
     args = parser.parse_args()
+    if args.save and args.restore:
+        parser.error("choose either --save or --restore")
+    if not 164 <= args.objects <= 300 or not 1 <= args.percent <= 50 or not 1 <= args.cache_mib <= 512:
+        parser.error("require 164..300 objects, 1..50 percent and 1..512 MiB")
+    if args.compare_splits:
+        if args.reverse_pair or args.direct_kv:
+            parser.error("split comparisons already select their own kernels")
+        if "previous" in args.compare_splits and not args.previous:
+            parser.error("previous requires --previous")
     if args.reverse_pair and not args.restore:
         parser.error("--reverse-pair requires --restore")
     with tempfile.TemporaryDirectory() as tmp:

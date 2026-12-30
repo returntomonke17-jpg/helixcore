@@ -1,4 +1,4 @@
-# HelixCore 0.11
+# HelixCore 0.12
 
 **Local AI inference for older laptops with integrated graphics.**
 
@@ -27,10 +27,17 @@ multiplications between the CPU and the iGPU. We've tested text generation,
 embeddings and a vision-language request on the HD 4000. Single-token decoding
 uses the CPU by default. The plugin requires llama.cpp b13815.
 
+**Sustained HD 4000 scoring on 7B.** A fixed 4% vocabulary split used
+the GPU on all 148 projections across two T431s runs. It reached 1.835
+tokens/s with 2,086 tokens cached and 1.670 with 3,594 cached. Matching
+Ivy CPU runs averaged 1.816 and 1.676. The GPU stayed active, with no
+consistent speed advantage. See [the full comparison](benchmarks/distribution.md)
+and [the launch command](native/README.md#sustained-hd-4000-scoring).
+
 **Longer conversations on the T431s.** With 2,086 tokens already cached,
 grouped Q8_0 attention raised Qwen2.5-7B decode from 1.63 to 1.81
 tokens/s on the packed CPU path in the first comparison. Stock llama.cpp
-reached 1.47. The new kernel is opt-in. See [the 7B results](benchmarks/attention.md)
+reached 1.47. The kernel is opt-in. See [the 7B results](benchmarks/attention.md)
 and [how to use `--direct-kv`](native/README.md#grouped-q8_0-attention-during-generation).
 
 **7B on an 8 GB ThinkPad.** At 8,192-token capacity, the packed

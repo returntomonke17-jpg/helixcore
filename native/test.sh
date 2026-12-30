@@ -27,7 +27,11 @@ run_check
 grep -q 'matmuls=2 gpu_rows=3072 .*retries=0 .*cache_bytes=1114112 vectors=2 cpu_vectors=1 .*attn_calls=2 attn_rows=64 kv_bytes=49152 kv_skipped=344064' "$log"
 if grep -qw f16c /proc/cpuinfo && grep -qw avx /proc/cpuinfo; then
     grep -q 'ivy_calls=3 ' "$log"
-    unset HELIX_TEST_ATTN HELIX_TEST_Q8
+    unset HELIX_TEST_ATTN HELIX_TEST_Q8 HELIX_ADAPTIVE
+    export HELIX_DECODE_PERCENT=0
+    run_check
+    grep -q 'retries=0 .*cache_bytes=0 vectors=0 cpu_vectors=3 .*ivy_calls=3 .*steady_gpu=0 steady_cpu=3' "$log"
+    export HELIX_DECODE_PERCENT=8
     export HELIX_DIRECT_Q4=1 HELIX_DIRECT_KV=1
     run_check
     grep -q 'retries=0 .*plan_hits=2 .*q4_calls=3 kv_calls=3' "$log"

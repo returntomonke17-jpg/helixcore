@@ -47,7 +47,7 @@ struct hc {
     unsigned long long ivy_calls, attn_calls, attn_rows, kv_bytes, kv_skipped;
     size_t output_bytes;
     struct schedule plan;
-    unsigned long long cpu_vectors;
+    unsigned long long cpu_vectors, steady_gpu, steady_cpu, projection_ns;
     struct graphics *gl;
     ggml_backend_t cpu;
     ggml_backend_set_n_threads_t threads;
@@ -69,10 +69,11 @@ static int setting(const char *key, int fallback, int max) {
 
 // Only opt in for an immutable, directly mapped vocabulary projection.
 // Thousands of smaller hidden-layer dispatches are slower than CPU on Gen7.
+// Negative means ineligible. Zero requests the matching CPU-only Ivy path.
 static int decode_rows(const struct ggml_tensor *t) {
     int percent = setting("HELIX_DECODE_PERCENT", 0, 50);
-    if (!percent || t->ne[1] != 1)
-        return 0;
+    if (t->ne[1] != 1 || (!percent && !(setting("HELIX_IVY", 0, 1) && ivy_available())))
+        return -1;
     const struct ggml_tensor *w = t->src[0];
     int64_t k = w->ne[0], m = w->ne[1];
     bool q8 = w->type == GGML_TYPE_Q8_0;
@@ -80,6 +81,8 @@ static int decode_rows(const struct ggml_tensor *t) {
         (!q8 && w->type != GGML_TYPE_Q6_K) || k < 256 || k > 8192 || k % (q8 ? 64 : 256) || m < 16384 ||
         m > 1048576 || !w->buffer || w->buffer->usage != GGML_BACKEND_BUFFER_USAGE_WEIGHTS ||
         w->nb[1] != (size_t)(q8 ? k / 32 * 34 : k / 256 * 210))
+        return -1;
+    if (!percent)
         return 0;
     int rows = m * percent / 100;
     if (rows < 1024)
@@ -88,7 +91,7 @@ static int decode_rows(const struct ggml_tensor *t) {
     int budget = setting("HELIX_CACHE_MB", 128, 512);
     const char *cache = getenv("HELIX_CACHE_MB");
     if (cache && !strcmp(cache, "0"))
-        return 0;
+        return -1;
     int groups = rows / 1024;
     int max_groups = (q8 ? 65536 : 262144) / k;
     if (groups > max_groups)
@@ -97,7 +100,7 @@ static int decode_rows(const struct ggml_tensor *t) {
     int stride = q8 ? k / 32 * 34 : k;
     if (groups > budget * 512 / stride)
         groups = budget * 512 / stride;
-    return groups * 1024;
+    return groups ? groups * 1024 : -1;
 }
 
 // Restrict attention to single-sequence, shared-mask prefill with equal K/V widths.
@@ -153,7 +156,7 @@ static bool supports(ggml_backend_dev_t dev, const struct ggml_tensor *t) {
         return false;
     const struct ggml_tensor *w = t->src[0], *x = t->src[1];
     int64_t k = w->ne[0], m = w->ne[1], n = x->ne[1];
-    if (!direct4(t) && !decode_rows(t) &&
+    if (!direct4(t) && decode_rows(t) < 0 &&
         (k < 32 || k > 16384 || k % 4 || m < 32 || m > 16384 || m % 4 ||
          n < setting("HELIX_MIN_BATCH", 128, 2048) || n > 2048 || k * m > 16777216 || k * n > 4194304 ||
          m * n > 4194304))
@@ -327,35 +330,32 @@ static bool pack_output(struct hc *h, const struct ggml_tensor *w, int rows) {
     }
     if (h->used + size > h->limit)
         return false;
-    uint32_t *packed = calloc(size / sizeof(uint32_t), sizeof(uint32_t));
+    uint32_t *packed = malloc(size);
     if (!packed)
         return false;
+    // Build complete texels in registers. Each group shares the same byte
+    // offsets, bit shifts and scale, with no read/modify/write of GPU staging.
     for (int r = 0; r < rows; r++) {
-        const unsigned char *p = (const unsigned char *)w->data + r * w->nb[1];
-        const int lane = r % 1024, base = (r / 1024) * k;
+        const uint8_t *p = (const uint8_t *)w->data + r * w->nb[1];
+        uint32_t *dst = packed + ((size_t)(r / 1024) * k / 16 * 1024 + r % 1024) * 4;
         for (int block = 0; block < k; block += 256, p += 210) {
             ggml_fp16_t half;
             memcpy(&half, p + 208, 2);
             float d = ggml_fp16_to_fp32(half);
-            for (int i = 0; i < 256; i++) {
-                int group = i % 128 / 32, col = i % 32;
-                int lo = p[(i / 128) * 64 + (group % 2) * 32 + col];
-                int hi = p[128 + (i / 128) * 32 + col];
-                int q = ((lo >> (4 * (group / 2))) & 15) | (((hi >> (group * 2)) & 3) << 4);
-                uint32_t *texel = packed + (((base + block + i) / 16) * 1024 + lane) * 4;
-                int j = i % 16;
-                if (j < 12)
-                    texel[j / 4] |= (uint32_t)q << (6 * (j % 4));
-                else {
-                    // The three unused top bytes store the fourth vector.
-                    uint32_t extra = (uint32_t)q << (6 * (j - 12));
-                    for (int c = 0; c < 3; c++)
-                        texel[c] |= ((extra >> (8 * c)) & 255u) << 24;
+            for (int g = 0; g < 16; ++g) {
+                const uint8_t *lo = p + (g / 8) * 64 + (g % 4) * 16;
+                const uint8_t *hi = p + 128 + (g / 8) * 32 + (g % 2) * 16;
+                uint32_t words[4] = {0};
+                for (int j = 0; j < 16; j++) {
+                    uint32_t q =
+                        ((lo[j] >> (4 * ((g / 4) % 2))) & 15) | (((hi[j] >> (2 * ((g / 2) % 4))) & 3) << 4);
+                    words[j / 4] |= q << (6 * (j % 4));
                 }
-                if (!j) {
-                    float scale = d * (int8_t)p[192 + i / 16];
-                    memcpy(texel + 3, &scale, 4);
-                }
+                uint32_t *texel = dst + (size_t)(block / 16 + g) * 4096;
+                for (int c = 0; c < 3; c++)
+                    texel[c] = words[c] | ((words[3] >> (8 * c)) << 24);
+                float scale = d * (int8_t)p[192 + g];
+                memcpy(texel + 3, &scale, 4);
             }
         }
     }
@@ -408,19 +408,19 @@ static uint64_t now_ns(void) {
 
 static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
     const struct ggml_tensor *w = t->src[0], *x = t->src[1];
-    if (!h->gl)
+    if (rows && !h->gl)
         h->gl = gl_start();
-    if (!h->gl)
+    if (rows && !h->gl)
         return false;
     if (!h->output_addr) {
-        if (!pack_output(h, w, rows))
+        if (rows && !pack_output(h, w, rows))
             return false;
         h->used += h->output_bytes;
         h->output_addr = w->data;
         h->output_k = w->ne[0];
         h->output_rows = rows;
         h->q8 = w->type == GGML_TYPE_Q8_0;
-        if (setting("HELIX_ADAPTIVE", 0, 1))
+        if (rows && setting("HELIX_ADAPTIVE", 0, 1))
             schedule_init(&h->plan, rows);
     } else if (h->output_addr != w->data || h->output_k != w->ne[0] || h->output_rows != rows ||
                h->q8 != (w->type == GGML_TYPE_Q8_0)) {
@@ -437,6 +437,10 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
             for (int i = 0; i < plan->count; i++)
                 fprintf(stderr, " %d=%llu", plan->rows[i],
                         (unsigned long long)(median3(plan->times[i]) / 1000));
+            fprintf(stderr, "\nhelixcore: projection medians_us");
+            for (int i = 0; i < plan->count; i++)
+                fprintf(stderr, " %d=%llu", plan->rows[i],
+                        (unsigned long long)(median3(plan->costs[i]) / 1000));
             fprintf(stderr, "\n");
         }
     }
@@ -446,6 +450,10 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
     if (!rows) {
         if (!execute_tail(h, t, 0))
             return false;
+        plan->last_cost = now_ns() - start;
+        h->projection_ns += plan->last_cost;
+        if (plan->held || !plan->count)
+            h->steady_cpu++;
         h->cpu_vectors++;
         h->cpu_rows += w->ne[1];
         return true;
@@ -466,6 +474,10 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
     if (!h->vectors)
         fprintf(stderr, "helixcore: vector k=%d rows=%lld gpu=%d\n", h->output_k, (long long)w->ne[1], rows);
     h->calls++;
+    plan->last_cost = now_ns() - start;
+    h->projection_ns += plan->last_cost;
+    if (plan->held || !plan->count)
+        h->steady_gpu++;
     h->vectors++;
     h->gpu_rows += rows;
     h->cpu_rows += w->ne[1] - rows;
@@ -476,7 +488,7 @@ static bool multiply(struct hc *h, struct ggml_tensor *t) {
     const struct ggml_tensor *w = t->src[0], *x = t->src[1];
     const int m = w->ne[1], n = x->ne[1], k = w->ne[0];
     int rows = decode_rows(t);
-    if (rows)
+    if (rows >= 0)
         return vector_product(h, t, rows);
     h->plan.previous = 0;
     int split = (m * setting("HELIX_GPU_PERCENT", 12, 95) / 100) / 4 * 4;
@@ -649,15 +661,17 @@ static enum ggml_status compute(ggml_backend_t backend, struct ggml_cgraph *grap
 
 static void destroy(ggml_backend_t backend) {
     struct hc *h = backend->context;
-    fprintf(stderr,
-            "helixcore: matmuls=%llu gpu_rows=%llu cpu_rows=%llu retries=%llu cache_hits=%llu "
-            "cache_bytes=%zu vectors=%llu cpu_vectors=%llu selected_rows=%d plan_hits=%llu submit_us=%llu "
-            "collect_us=%llu gaps=%llu ivy_calls=%llu attn_calls=%llu attn_rows=%llu kv_bytes=%llu "
-            "kv_skipped=%llu q4_calls=%llu kv_calls=%llu\n",
-            h->calls, h->gpu_rows, h->cpu_rows, h->retries, h->hits, h->used, h->vectors, h->cpu_vectors,
-            h->plan.count ? h->plan.rows[h->plan.best] : h->output_rows, h->reuses, h->submit_ns / 1000,
-            h->collect_ns / 1000, (unsigned long long)h->plan.gaps, h->ivy_calls, h->attn_calls, h->attn_rows,
-            h->kv_bytes, h->kv_skipped, h->q4_calls, h->kv_calls);
+    fprintf(
+        stderr,
+        "helixcore: matmuls=%llu gpu_rows=%llu cpu_rows=%llu retries=%llu cache_hits=%llu "
+        "cache_bytes=%zu vectors=%llu cpu_vectors=%llu selected_rows=%d plan_hits=%llu submit_us=%llu "
+        "collect_us=%llu gaps=%llu ivy_calls=%llu attn_calls=%llu attn_rows=%llu kv_bytes=%llu "
+        "kv_skipped=%llu q4_calls=%llu kv_calls=%llu steady_gpu=%llu steady_cpu=%llu projection_us=%llu\n",
+        h->calls, h->gpu_rows, h->cpu_rows, h->retries, h->hits, h->used, h->vectors, h->cpu_vectors,
+        h->plan.count ? h->plan.rows[h->plan.best] : h->output_rows, h->reuses, h->submit_ns / 1000,
+        h->collect_ns / 1000, (unsigned long long)h->plan.gaps, h->ivy_calls, h->attn_calls, h->attn_rows,
+        h->kv_bytes, h->kv_skipped, h->q4_calls, h->kv_calls, h->steady_gpu, h->steady_cpu,
+        h->projection_ns / 1000);
     release_exec(h, &h->kv_exec);
     for (int i = 0; i < 8; i++)
         release_exec(h, &h->q4_exec[i]);

@@ -231,6 +231,15 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 12; i++)
         schedule_record(&plan, plan.next ? 995 : 1000);
     CHECK(plan.best == 0);
+    struct schedule tie = {0};
+    schedule_init(&tie, 8192);
+    for (int i = 0; i < 12; i++) {
+        // A projection win may break a token tie. Slower tokens must lose.
+        const uint64_t costs[] = {100, 80, 70, 95}, times[] = {1000, 998, 1001, 997};
+        tie.last_cost = costs[tie.next];
+        schedule_record(&tie, times[tie.next]);
+    }
+    CHECK(tie.best == 1);
     CHECK(argc == 2);
     ggml_backend_load_all_from_path(argv[1]);
     ggml_backend_dev_t dev = ggml_backend_dev_by_name("HelixCore");

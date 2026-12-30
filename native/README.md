@@ -61,7 +61,7 @@ and any tool probes. `helixcore chat-bench` also reports these statistics.
 |---|---|---:|---|
 | `--gpu-percent` | `HELIX_GPU_PERCENT` | 12 | Requested fraction of output channels, 1–95%, aligned to four and capped by staging space |
 | `--decode-percent` | `HELIX_DECODE_PERCENT` | 0 | Requested percentage of Q6_K or Q8_0 vocabulary rows on the GPU, 0–50% |
-| `--ivy` | `HELIX_IVY` | 0 | Use Ivy Bridge CPU kernels for eligible decode rows (requires a positive decode share) |
+| `--ivy` | `HELIX_IVY` | 0 | Use Ivy Bridge CPU kernels for eligible vocabulary rows, including CPU-only controls |
 | `--attention-percent` | `HELIX_ATTN_PERCENT` | 0 | GPU query share for supported masked prefill attention, 0–50% |
 | `--adaptive` | `HELIX_ADAPTIVE` | 0 | Probe CPU and hybrid splits up to the requested decode share (1 enables) |
 | `--min-batch` | `HELIX_MIN_BATCH` | 128 | Minimum prompt token columns per multiplication, 1–2048 |
@@ -105,8 +105,11 @@ the running interval estimate and breaks the timing sequence on prompt
 matrix operations it handles. Short pauses or unrelated work can still
 affect a decision.
 
-The scheduler favors CPU if the best hybrid median improves by 0.5% or
-less. It keeps the split for up to 256 measured intervals and retests early
+For improvements over 0.5%, the lowest median token interval wins.
+When the gain is smaller, GPU scoring must also reduce the median time
+spent on the vocabulary projection by over 5% without increasing the
+median token interval. Otherwise CPU wins. The scheduler holds a decision
+for up to 256 measured intervals and retests early
 after eight consecutive intervals more than 5% slower than the winning
 median. These thresholds are heuristics. Selecting zero GPU rows keeps
 the plugin and cache loaded. Omit `--native` for the plain CPU baseline.
@@ -119,11 +122,22 @@ before CPU computation. Mapping it afterward synchronizes the results.
 and `submit_us` and `collect_us` give cumulative submission and collection
 time. Collection includes the host copy. It cannot isolate GPU time.
 
+`steady_gpu` and `steady_cpu` count successful vocabulary projections
+outside adaptive warmup and probing. Fixed modes count every successful
+projection. These counters cover the entire server lifetime, including
+model warmup. `projection_us` totals the elapsed vocabulary work, including
+probes, and excludes initial weight packing. The `projection medians_us`
+log shows the per-split medians alongside the token intervals. Compare
+with `--ivy --decode-percent 0` to keep the same CPU kernel and avoid
+allocating the output texture. Keep `--min-batch 2048` for the short
+decode comparison to avoid prompt offload. See the
+[matched T431s runs](../benchmarks/distribution.md).
+
 The GPU scores a prefix of the vocabulary while the CPU scores the remaining
 tokens. HelixCore packs 16 six-bit codes and one FP32
 scale into a 16-byte integer texel, down from 20 bytes in 0.6. Q8_0 keeps four signed codes per texel and the original half scales.
 It rounds each activation block to the corresponding ggml grid, computes
-64-element partial dot products in OpenGL, then reduces them to logits.
+32-element Q6_K or 64-element Q8_0 partial dot products in OpenGL, then reduces them to logits.
 Small floating-point differences can still affect sampling.
 
 This path requires immutable Q6_K or Q8_0 `output.weight` or `token_embd.weight`,
@@ -147,9 +161,29 @@ helixcore serve .venv/chat/qwen7.gguf --server "$BIN/llama-server" \
   --threads 4 --context 2048 --native "$PLUGIN" --decode-percent 8 --adaptive --ivy
 ```
 
+## Sustained HD 4000 scoring
+
+For the tested 7B model, this configuration assigns the HD 4000 the first
+5,120 vocabulary rows on every eligible decode, leaving the remainder
+to the Ivy Bridge CPU. The default 128 MiB plugin cache budget suffices.
+The fixed percentage omits adaptive probes and can still fall back on
+GPU failure.
+
+```sh
+helixcore serve .venv/chat/qwen7.gguf --server "$BIN/llama-server" \
+  --threads 4 --context 4096 --kv-cache q8_0 --prompt-cache-mib 0 \
+  --native "$PLUGIN" --direct-q4 --direct-kv --ivy --min-batch 2048 \
+  --decode-percent 4
+```
+
+Use `--decode-percent 0` for the matched CPU vocabulary control. For
+the wider adaptive trial set `HELIX_CACHE_MB=256` and replace the last
+line with `--decode-percent 24 --adaptive`. The larger allocation can
+reduce throughput. Compare total token latency on your own machine.
+
 ## Ivy Bridge CPU kernels
 
-Use `--ivy` together with `--decode-percent 8` to test the experimental
+Use `--ivy` alone for CPU vocabulary scoring or add `--decode-percent 8` for a GPU split with the experimental
 Q6_K and Q8_0 dot products. The plugin checks SSSE3, SSE4.1, AVX, F16C
 and operating system vector state support at runtime. An unsupported
 CPU retains the standard ggml CPU path. No AVX2 instructions are required.

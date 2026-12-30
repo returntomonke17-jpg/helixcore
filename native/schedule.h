@@ -6,7 +6,7 @@
 struct schedule {
     int rows[4], count, best, next, probes, held, slow;
     uint64_t previous, typical, gaps;
-    uint64_t times[4][3];
+    uint64_t times[4][3], costs[4][3], last_cost;
 };
 
 static void schedule_init(struct schedule *s, int capacity) {
@@ -35,6 +35,7 @@ static void schedule_record(struct schedule *s, uint64_t ns) {
         }
         return;
     }
+    s->costs[s->next][s->probes / s->count] = s->last_cost;
     s->times[s->next][s->probes / s->count] = ns;
     s->next = ++s->probes % s->count;
     if (s->probes < 3 * s->count)
@@ -43,10 +44,18 @@ static void schedule_record(struct schedule *s, uint64_t ns) {
     for (int i = 1; i < s->count; ++i)
         if (median3(s->times[i]) < median3(s->times[best]))
             best = i;
-    // Prefer CPU if the measured advantage is half a percent or less.
-    uint64_t cpu = median3(s->times[0]);
-    if (median3(s->times[best]) >= cpu - cpu / 200)
+    // For a near tie, demand a clear reduction in the projection itself.
+    // A slower total token interval cannot win on projection time alone.
+    uint64_t cpu = median3(s->times[0]), cost = median3(s->costs[0]);
+    if (median3(s->times[best]) >= cpu - cpu / 200) {
         best = 0;
+        for (int i = 1; i < s->count; i++) {
+            uint64_t candidate = median3(s->costs[i]);
+            if (candidate && candidate < cost - cost / 20 && median3(s->times[i]) <= cpu &&
+                candidate < median3(s->costs[best]))
+                best = i;
+        }
+    }
     s->best = s->next = best;
     s->held = 256;
     s->probes = 0;

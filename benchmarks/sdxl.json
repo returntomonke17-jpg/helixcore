@@ -1,0 +1,33 @@
+{
+  "command": [
+    "release/sd-cli",
+    "-m",
+    "turbo.gguf",
+    "--taesd",
+    "tae.safetensors",
+    "--mmap",
+    "--max-ram",
+    "4",
+    "--steps",
+    "1",
+    "--cfg-scale",
+    "1",
+    "--sampling-method",
+    "euler_a",
+    "-W",
+    "512",
+    "-H",
+    "512",
+    "-t",
+    "4",
+    "-s",
+    "42",
+    "-p",
+    "A detailed miniature red and cream lighthouse on a rocky island in blue water, warm golden sunset, atmospheric landscape illustration, rich colors",
+    "-o",
+    "island.png"
+  ],
+  "seconds": 102.79790166800012,
+  "exit": 0,
+  "peak_kib": 2120960
+}

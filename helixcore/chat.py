@@ -15,12 +15,16 @@ import urllib.error
 import urllib.request
 
 
+from .kv import KV_FORMATS, plan_kv
+
+
 class ChatServer:
     """One GGUF, one local inference slot. Only loopback connections are accepted."""
 
     def __init__(self, model, *, server="llama-server", threads=2, port=1234, context=4096,
                  native=None, gpu_percent=12, min_batch=128, decode_percent=0, adaptive=False,
-                 embeddings=False, mmproj=None, ivy=False, attention_percent=0):
+                 embeddings=False, mmproj=None, ivy=False, attention_percent=0,
+                 direct_q4=False, kv_cache=None, kv_budget_mib=None, prompt_cache_mib=None, request_timeout=180):
         binary = shutil.which(str(server))
         if not binary or not Path(model).is_file():
             raise ValueError("provide an executable llama-server and a local GGUF model")
@@ -53,8 +57,32 @@ class ChatServer:
             raise ValueError("Ivy Bridge kernels require a positive decode percentage")
         if not 0 <= attention_percent <= 50 or (attention_percent and not native):
             raise ValueError("attention percentage must be 0..50 and requires a native plugin")
-        if attention_percent:
+        if direct_q4 and not native:
+            raise ValueError("direct Q4_K requires a native plugin")
+        self.kv_payload_bytes = None
+        if kv_budget_mib is not None:
+            if kv_cache is not None:
+                raise ValueError("choose either a KV format or a budget")
+            kv_cache, self.kv_payload_bytes = plan_kv(self.model, context, kv_budget_mib)
+        self.kv_cache = kv_cache = "f16" if kv_cache is None else kv_cache
+        if kv_cache not in KV_FORMATS:
+            raise ValueError("unknown KV cache format")
+        if prompt_cache_mib is not None:
+            if not isinstance(prompt_cache_mib, int) or prompt_cache_mib < 0:
+                raise ValueError("prompt cache budget must be nonnegative")
+            self.args.extend(["--cache-ram", str(prompt_cache_mib)])
+        if request_timeout <= 0:
+            raise ValueError("request timeout must be positive")
+        self.request_timeout = request_timeout
+        if attention_percent and kv_cache != "f16":
+            raise ValueError("GPU prompt attention requires f16 keys and values")
+        if kv_cache != "f16" and embeddings:
+            raise ValueError("quantized KV cache is for generative models")
+        if attention_percent or kv_cache != "f16":
             self.args.extend(["-fa", "on"])
+        if kv_cache != "f16":
+            key, value = KV_FORMATS[kv_cache]
+            self.args.extend(["-ctk", key, "-ctv", value])
         self.native = native
         self.stats = {}
         if native is not None:
@@ -66,6 +94,7 @@ class ChatServer:
             self.env.update(GGML_BACKEND_PATH=str(plugin), HELIX_GPU_PERCENT=str(gpu_percent),
                             HELIX_MIN_BATCH=str(min_batch), HELIX_DECODE_PERCENT=str(decode_percent),
                             HELIX_ADAPTIVE="1" if adaptive else "0",
+                            HELIX_DIRECT_Q4="1" if direct_q4 else "0",
                             HELIX_IVY="1" if ivy else "0", HELIX_ATTN_PERCENT=str(attention_percent))
         if sys.platform.startswith("linux"):
             libs = self.env.get("LD_LIBRARY_PATH")
@@ -141,7 +170,7 @@ class ChatServer:
                                          json.dumps(payload).encode(),
                                          {"Content-Type": "application/json"})
         try:
-            with self.http.open(request, timeout=180) as reply:
+            with self.http.open(request, timeout=self.request_timeout) as reply:
                 return json.load(reply)
         except urllib.error.HTTPError as exc:
             raise RuntimeError(exc.read(1024).decode(errors="replace")) from exc
@@ -150,7 +179,7 @@ class ChatServer:
 def _native_stats(log):
     stats = dict(matmuls=0, gpu_rows=0, cpu_rows=0, retries=0, cache_hits=0, cache_bytes=0, vectors=0,
                  cpu_vectors=0, selected_rows=0, plan_hits=0, submit_us=0, collect_us=0, gaps=0,
-                 ivy_calls=0, attn_calls=0, attn_rows=0, kv_bytes=0, kv_skipped=0)
+                 ivy_calls=0, q4_calls=0, attn_calls=0, attn_rows=0, kv_bytes=0, kv_skipped=0)
     for line in log:
         if line.startswith(b"helixcore: renderer="):
             stats["renderer"] = line.split(b"=", 1)[1].strip().decode(errors="replace")
@@ -207,7 +236,7 @@ def chat_benchmark(model, server, port, repeats=3, threads=(1, 2, 4), **options)
                     rates.append(result["timings"]["predicted_per_second"])
                     elapsed.append(duration)
                     prefill.append(result["timings"]["prompt_ms"])
-            trials.append(dict(threads=count, decode_tokens_s=statistics.median(rates),
+            trials.append(dict(threads=count, kv_cache=client.kv_cache, decode_tokens_s=statistics.median(rates),
                                prompt_ms=statistics.median(prefill),
                                response_s=statistics.median(elapsed), reply=reply,
                                finish=result["choices"][0]["finish_reason"],

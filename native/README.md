@@ -238,3 +238,50 @@ after common native fault signals. It cannot restore an interrupted request,
 prevent driver hangs or guarantee successful execution under memory pressure.
 The benchmark and Python context manager report failures rather than hiding
 them with a process restart. Use trusted models and native libraries.
+
+## Quantized KV storage and packed Q4_K
+
+For Qwen2.5-7B-Instruct, this starts a single slot with an 8,192-token
+capacity. The 240 MiB tensor budget selects Q8_0 for both keys and values.
+
+```sh
+helixcore serve .venv/chat/qwen7.gguf --server "$BIN/llama-server" \
+  --threads 4 --context 8192 --kv-budget-mib 240 --prompt-cache-mib 0 \
+  --native "$PLUGIN" --decode-percent 8 --adaptive --ivy
+```
+
+`--kv-budget-mib` reads up to 1 MiB of little-endian GGUF v2/v3 metadata
+before the tokenizer for standard dense Qwen2 models. It rounds the context
+up to 256 cells and picks the first preset that fits, in table order.
+It fails before launch if none fit or the layout is unsupported.
+These estimates cover KV tensors alone. Leave room for model weights,
+workspace, driver allocations and the operating system.
+
+| Explicit `--kv-cache` | Keys | Values | 4,096 cells | 8,192 cells |
+|---|---|---|---:|---:|
+| f16 (default) | F16 | F16 | 224 MiB | 448 MiB |
+| q8_0 | Q8_0 | Q8_0 | 119 MiB | 238 MiB |
+| mixed | Q8_0 | Q4_0 | 91 MiB | 182 MiB |
+| q4_0 | Q4_0 | Q4_0 | 63 MiB | 126 MiB |
+
+For another architecture choose an explicit preset supported by the model
+and llama.cpp. Quantized presets enable llama.cpp flash attention, can
+affect output quality, and cannot be combined with the F16-only
+`--attention-percent` shader. GPU vocabulary scoring remains available.
+`--prompt-cache-mib 0` disables llama.cpp's separate saved-prompt RAM
+cache. A live slot can still reuse its shared prefix with `cache_prompt`.
+Allow long HTTP timeouts for uncached prompts on older machines.
+
+Add `--direct-q4` (or set `HELIX_DIRECT_Q4=1` for the plugin directly)
+to test a separate CPU kernel for one-token dense Q4_K projections.
+It reads the packed six-bit scales, minima and four-bit weights in place.
+Each input is quantized once per operation to Q8_K codes with sums for
+32-element groups. Workers share the codes and take 32 or 128 rows per
+tile. The plugin retains up to eight shape-specific execution plans and
+reports `q4_calls` separately from `ivy_calls`. The same Ivy Bridge
+instruction checks apply. The kernel requires contiguous host weights
+and input widths divisible by 256, up to 32,768. Unsupported operations
+stay with the existing scheduler. The Q4_K weight switch is independent
+of KV precision and the Q6_K vocabulary split.
+
+See the [T431s measurements and commands](../benchmarks/kv.md).

@@ -3,7 +3,7 @@ import json
 
 from .bench import benchmark, split_benchmark, tune_benchmark
 from .runtime import doctor, run
-from .chat import ChatServer, chat_benchmark
+from .chat import KV_FORMATS, ChatServer, chat_benchmark
 from .dit import dit_benchmark
 
 
@@ -40,9 +40,15 @@ def main():
         chat.add_argument("--adaptive", action="store_true",
                           help="Time CPU and hybrid projections up to --decode-percent")
         chat.add_argument("--min-batch", type=int, default=128)
+        chat.add_argument("--direct-q4", action="store_true", help="Experimental packed Q4_K CPU matvec")
+        cache = chat.add_mutually_exclusive_group()
+        cache.add_argument("--kv-budget-mib", type=int, help="Estimate a Qwen2 KV preset for this payload budget")
+        cache.add_argument("--kv-cache", choices=KV_FORMATS,
+                          help="Key/value storage. Mixed uses Q8_0 keys and Q4_0 values.")
+        chat.add_argument("--prompt-cache-mib", type=int, help="Budget for saved prompts. Zero disables it.")
+        chat.add_argument("--context", type=int, default=4096)
         if name == "serve":
             chat.add_argument("--threads", type=int, default=2)
-            chat.add_argument("--context", type=int, default=4096)
             modes = chat.add_mutually_exclusive_group()
             modes.add_argument("--embeddings", action="store_true", help="Mean-pooled embedding server")
             modes.add_argument("--mmproj", help="Matching local vision projector GGUF")

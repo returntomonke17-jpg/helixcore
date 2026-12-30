@@ -1,0 +1,75 @@
+{
+  "context": 4096,
+  "kv_cache": "q8_0",
+  "runs": [
+    {
+      "seconds": 690.5924216209996,
+      "question": "What is the project codename? Answer with only its two words.",
+      "reply": "Amber Finch",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 2082,
+        "prompt_ms": 688430.122,
+        "prompt_per_token_ms": 330.65807973102784,
+        "prompt_per_second": 3.0242720843641413,
+        "predicted_n": 4,
+        "predicted_ms": 2147.43,
+        "predicted_per_token_ms": 715.81,
+        "predicted_per_second": 1.3970187619619732
+      },
+      "memory_kib": {
+        "VmHWM": 4948564,
+        "VmRSS": 4691352,
+        "RssAnon": 336532,
+        "RssFile": 4354820,
+        "VmSwap": 7156,
+        "i915_resident": 131924
+      }
+    },
+    {
+      "seconds": 12.561597719999554,
+      "question": "What shape is object 120? Reply with one word.",
+      "reply": "Cube",
+      "timings": {
+        "cache_n": 2064,
+        "prompt_n": 18,
+        "prompt_ms": 11866.685,
+        "prompt_per_token_ms": 659.2602777777778,
+        "prompt_per_second": 1.516851589133781,
+        "predicted_n": 2,
+        "predicted_ms": 680.987,
+        "predicted_per_token_ms": 680.987,
+        "predicted_per_second": 1.4684568134193459
+      },
+      "memory_kib": {
+        "VmHWM": 4948564,
+        "VmRSS": 4692744,
+        "RssAnon": 336996,
+        "RssFile": 4355748,
+        "VmSwap": 7116,
+        "i915_resident": 131924
+      }
+    }
+  ],
+  "native": {
+    "matmuls": 453,
+    "gpu_rows": 156416,
+    "cpu_rows": 1977600,
+    "retries": 0,
+    "cache_hits": 64,
+    "cache_bytes": 107373504,
+    "vectors": 5,
+    "cpu_vectors": 3,
+    "selected_rows": 0,
+    "plan_hits": 4,
+    "submit_us": 7123,
+    "collect_us": 346,
+    "gaps": 1,
+    "ivy_calls": 8,
+    "attn_calls": 0,
+    "attn_rows": 0,
+    "kv_bytes": 0,
+    "kv_skipped": 0,
+    "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+  }
+}

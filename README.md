@@ -1,4 +1,4 @@
-# HelixCore 0.9
+# HelixCore 0.10
 
 **Local AI inference for older laptops with integrated graphics.**
 
@@ -27,12 +27,18 @@ multiplications between the CPU and the iGPU. We've tested text generation,
 embeddings and a vision-language request on the HD 4000. Single-token decoding
 uses the CPU by default. The plugin requires llama.cpp b13815.
 
-**A 7B model runs on the T431s.** With Qwen2.5-7B-Instruct Q4_K_M
-and a 2,048-token context, we measured 1.83 tokens/s and 4.51 GiB peak
-server RSS in the hybrid benchmark. CPU-only reached 1.82 tokens/s and
-4.27 GiB. The server showed no process swap in these short runs.
+**7B on an 8 GB ThinkPad.** At 8,192-token capacity, the new packed
+Q4_K CPU kernel with adaptive HD 4000 scoring reached **1.99 tokens/s**
+versus **1.83** for stock CPU on Qwen2.5-7B-Instruct Q4_K_M. The three
+short-prompt runs per mode used Q8_0 KV. Peak server RSS was 4.81 GiB
+and 4.68 GiB respectively. A separate direct CPU run also reached 1.99
+tokens/s. See [cache and kernel measurements](benchmarks/kv.md)
+and [how to enable the experimental paths](native/README.md#quantized-kv-storage-and-packed-q4_k).
 
-[The Ivy Bridge benchmarks](benchmarks/ivy.md) compare the new SIMD
+**Quantized SDXL Turbo** generated a 512×512 image in 103 seconds on
+the same laptop in a [separate CPU test](benchmarks/sdxl.md).
+
+[The Ivy Bridge benchmarks](benchmarks/ivy.md) compare the 0.9 SIMD
 kernels and GPU prompt attention against CPU-only and the
 [0.8 backend](benchmarks/execution.md). On 0.5B and 1.5B, decode averaged
 3.2% and 1.3% above the 0.8 reruns but remained slightly behind CPU-only.

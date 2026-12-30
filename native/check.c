@@ -82,9 +82,14 @@ static void test(ggml_backend_t backend, enum ggml_type type, int n) {
 static void vector_test(ggml_backend_t backend) {
     enum { K = 512, M = 32768 };
     bool q8 = getenv("HELIX_TEST_Q8") != NULL;
+    bool q4 = getenv("HELIX_DIRECT_Q4") && !strcmp(getenv("HELIX_DIRECT_Q4"), "1");
     struct ggml_context *ctx = ggml_init((struct ggml_init_params){.mem_size = 20 * 1024 * 1024});
-    struct ggml_tensor *w = ggml_new_tensor_2d(ctx, q8 ? GGML_TYPE_Q8_0 : GGML_TYPE_Q6_K, K, M);
-    ggml_set_name(w, "output.weight");
+    struct ggml_tensor *w = ggml_new_tensor_2d(ctx,
+                                               q4   ? GGML_TYPE_Q4_K
+                                               : q8 ? GGML_TYPE_Q8_0
+                                                    : GGML_TYPE_Q6_K,
+                                               K, M);
+    ggml_set_name(w, q4 ? "blk.0.ffn_gate.weight" : "output.weight");
     struct ggml_tensor *x = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, K, 1);
     struct ggml_tensor *y = ggml_mul_mat(ctx, w, x);
     CHECK(!ggml_backend_supports_op(backend, y));
@@ -111,6 +116,12 @@ static void vector_test(ggml_backend_t backend) {
         float *input = x->data;
         for (int j = 0; j < K; j++)
             input[j] = rand() / (float)RAND_MAX - 0.5f;
+        if (q4 && pass == 2) {
+            // Exercise a zero superblock and equal-magnitude signed extrema.
+            memset(input, 0, 256 * sizeof(float));
+            input[256] = -0.5f;
+            input[257] = 0.5f;
+        }
         CHECK(ggml_backend_graph_compute(cpu, graph) == GGML_STATUS_SUCCESS);
         float host[M];
         memcpy(host, y->data, sizeof(host));

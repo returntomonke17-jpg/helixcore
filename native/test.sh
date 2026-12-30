@@ -5,7 +5,7 @@ bin=$(realpath "$1")
 out=$(realpath "${2:-build/native}")
 export GGML_BACKEND_PATH="$out/libggml-helixcore.so"
 export LD_LIBRARY_PATH="$bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-unset HELIX_VECTOR_TEST_ONLY HELIX_ADAPTIVE HELIX_TEST_Q8 HELIX_IVY HELIX_ATTN_PERCENT HELIX_TEST_ATTN
+unset HELIX_DIRECT_Q4 HELIX_VECTOR_TEST_ONLY HELIX_ADAPTIVE HELIX_TEST_Q8 HELIX_IVY HELIX_ATTN_PERCENT HELIX_TEST_ATTN
 export HELIX_DECODE_PERCENT=8 HELIX_MIN_BATCH=16 HELIX_GPU_PERCENT=12 HELIX_CACHE_MB=128
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
@@ -27,8 +27,12 @@ run_check
 grep -q 'matmuls=2 gpu_rows=3072 .*retries=0 .*cache_bytes=1114112 vectors=2 cpu_vectors=1 .*attn_calls=2 attn_rows=64 kv_bytes=49152 kv_skipped=344064' "$log"
 if grep -qw f16c /proc/cpuinfo && grep -qw avx /proc/cpuinfo; then
     grep -q 'ivy_calls=3 ' "$log"
+    unset HELIX_TEST_ATTN HELIX_TEST_Q8
+    export HELIX_DIRECT_Q4=1
+    run_check
+    grep -q 'retries=0 .*plan_hits=2 .*q4_calls=3' "$log"
 fi
-unset HELIX_VECTOR_TEST_ONLY HELIX_ADAPTIVE HELIX_TEST_Q8 HELIX_IVY
+unset HELIX_DIRECT_Q4 HELIX_VECTOR_TEST_ONLY HELIX_ADAPTIVE HELIX_TEST_Q8 HELIX_IVY
 export LIBGL_ALWAYS_SOFTWARE=1
 run_check
 grep -q 'matmuls=0 .*retries=1 ' "$log"

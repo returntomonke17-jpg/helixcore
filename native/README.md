@@ -355,6 +355,46 @@ of KV precision and the Q6_K vocabulary split.
 
 See the [T431s measurements and commands](../benchmarks/kv.md).
 
+## Experimental Q4_K hidden layers on OpenGL
+
+For the [7B hidden-layer experiment](../benchmarks/hidden.md), start with
+the CPU control and add `--q4-rows 1024` to give the GPU the first 1,024
+rows of each eligible matrix. Keep vocabulary scoring on the CPU to
+isolate the effect.
+
+```sh
+helixcore serve .venv/chat/qwen7.gguf --server "$BIN/llama-server" \
+  --threads 4 --context 4096 --kv-cache q8_0 --prompt-cache-mib 0 \
+  --native "$PLUGIN" --direct-q4 --direct-kv --ivy --min-batch 2048 \
+  --q4-rows 1024
+```
+
+The Python option is `q4_rows`, and the native option is
+`HELIX_Q4_ROWS` (0–2,048, default 0). This requires direct Q4_K and
+**immutable weights for the lifetime of the backend**. Recreate the
+backend before replacing a model or modifying its weights in place.
+The GPU path accepts input widths up to 8,192 and at least 16,384
+output rows. Adjacent equal-size projections with the same input can
+share one GPU dispatch. The CPU processes the rest of the rows while
+the shader computes a full output row per fragment, accumulating four
+lanes for products and four for minimum corrections. The CPU maps a
+pixel buffer containing one float per GPU row.
+
+The cache holds up to 128 textures within the shared weight budget.
+Enabling vocabulary offload reserves half the budget for that path.
+Uncached matrices run on the CPU when the budget fills. A GPU error or
+nonfinite GPU result disables hidden offload and retries the full
+projection on the CPU. Small rounding differences can change sampled
+text.
+
+`hidden_calls` counts completed GPU dispatches, `hidden_pairs` counts
+those handling two matrices, and `hidden_count` counts cache entries.
+`hidden_bytes` tracks weight payload before driver padding. The timers
+`hidden_us`, `hidden_submit_us` and `hidden_wait_us` total elapsed,
+submission and collection microseconds for cache hits. Collection
+includes synchronization and output copies. Divide by
+`hidden_calls - hidden_count` for per-dispatch means on successful runs.
+
 ## Grouped Q8_0 attention during generation
 
 With the plugin loaded, add `--direct-kv --kv-cache q8_0` for single-token

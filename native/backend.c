@@ -32,6 +32,14 @@ struct execution {
 struct hc {
     struct execution exec[4], q4_exec[8];
     unsigned long long q4_calls, kv_calls;
+    struct {
+        const void *address, *second;
+        int blocks;
+        unsigned texture;
+    } hidden[128];
+    int hidden_rows, hidden_count;
+    unsigned long long hidden_pairs, hidden_calls, hidden_ns, hidden_wait, hidden_submit, hidden_bytes;
+    bool hidden_failed;
     struct execution kv_exec;
     struct ggml_tensor *kv_job;
     int n_threads;
@@ -227,7 +235,7 @@ static bool execute_tail(struct hc *h, struct ggml_tensor *t, int first, const f
         e = &h->q4_exec[7];
         for (int i = 0; i < 8; i++) {
             struct execution *slot = &h->q4_exec[i];
-            if (!slot->plan || (slot->a->ne[0] == w->ne[0] && slot->a->ne[1] == w->ne[1])) {
+            if (!slot->plan || (slot->a->ne[0] == w->ne[0] && slot->a->ne[1] == w->ne[1] - first)) {
                 e = slot;
                 break;
             }
@@ -645,6 +653,71 @@ static bool attention_split(struct hc *h, struct ggml_tensor *t) {
     return true;
 }
 
+// Only immutable large expansion matrices qualify. Reserve half of the
+// shared cache for the vocabulary path when that path is also enabled.
+static bool hidden_product(struct hc *h, struct ggml_tensor *t, struct ggml_tensor *next) {
+    struct ggml_tensor *w = t->src[0];
+    int rows = h->hidden_rows, blocks = w->ne[0] / 256;
+    if (!rows || h->hidden_failed || h->disabled || w->ne[1] < 16384 || blocks > 32)
+        return execute_tail(h, t, 0, NULL) && (!next || execute_tail(h, next, 0, NULL));
+    const void *second = next ? next->src[0]->data : NULL;
+    int width = second ? 2 * rows : rows;
+    int i = 0;
+    while (i < h->hidden_count && (h->hidden[i].address != w->data || h->hidden[i].blocks != blocks ||
+                                   h->hidden[i].second != second))
+        i++;
+    bool cold = i == h->hidden_count;
+    if (cold) {
+        size_t bytes = (size_t)width * blocks * 160;
+        size_t allowance = setting("HELIX_DECODE_PERCENT", 0, 50) ? h->limit / 2 : h->limit;
+        if (i == 128 || h->used - h->output_bytes + bytes > allowance)
+            return execute_tail(h, t, 0, NULL) && (!next || execute_tail(h, next, 0, NULL));
+        h->hidden[i].address = w->data;
+        h->hidden[i].second = second;
+        h->hidden[i].blocks = blocks;
+        h->hidden_count++;
+        h->used += bytes;
+        h->hidden_bytes += bytes;
+    }
+    uint64_t start = now_ns();
+    float input[32][268] = {0};
+    for (int b = 0; b < blocks; b++) {
+        for (int j = 0; j < 256; j++)
+            input[b][j] = h->input.codes[b * 256 + j];
+        for (int j = 0; j < 8; j++)
+            input[b][256 + j] = h->input.sums[b * 8 + j];
+        input[b][264] = h->input.scales[b];
+    }
+    if (!h->gl)
+        h->gl = gl_start();
+    if (h->gl && gl_q4_submit(h->gl, &h->hidden[i].texture, w->data, second, input[0], blocks, width)) {
+        uint64_t submitted = now_ns();
+        bool ok = execute_tail(h, t, rows, NULL);
+        if (ok && next)
+            ok = execute_tail(h, next, rows, NULL);
+        float both[4096];
+        uint64_t wait = now_ns();
+        if (gl_q4_collect(h->gl, next ? both : t->data, width) && ok) {
+            if (next) {
+                memcpy(t->data, both, rows * sizeof(float));
+                memcpy(next->data, both + rows, rows * sizeof(float));
+                h->hidden_pairs++;
+            }
+            h->hidden_calls++;
+            if (!cold) {
+                uint64_t end = now_ns();
+                h->hidden_ns += end - start;
+                h->hidden_wait += end - wait;
+                h->hidden_submit += submitted - start;
+            }
+            return true;
+        }
+    }
+    h->hidden_failed = true;
+    h->retries++;
+    return execute_tail(h, t, 0, NULL) && (!next || execute_tail(h, next, 0, NULL));
+}
+
 static enum ggml_status dispatch(ggml_backend_t backend, struct ggml_cgraph *graph) {
     struct hc *h = backend->context;
     for (int i = 0; i < ggml_graph_n_nodes(graph); i++) {
@@ -657,8 +730,20 @@ static enum ggml_status dispatch(ggml_backend_t backend, struct ggml_cgraph *gra
         if (!supports(backend->device, t) || !t->data || !t->src[0]->data || !t->src[1]->data)
             return GGML_STATUS_FAILED;
         if (direct4(t)) {
-            if (prepare4(&h->input, t->src[1]->data, t->src[0]->ne[0]) && execute_tail(h, t, 0, NULL))
+            // Neighboring gate/up projections can share one input, draw and transfer.
+            struct ggml_tensor *next = NULL;
+            if (h->hidden_rows && t->ne[0] >= 16384 && i + 1 < ggml_graph_n_nodes(graph)) {
+                struct ggml_tensor *u = ggml_graph_node(graph, i + 1);
+                if ((u->flags & GGML_TENSOR_FLAG_COMPUTE) && u->src[1] == t->src[1] && u->data &&
+                    u->data != t->data && u->ne[0] == t->ne[0] && direct4(u) && u->src[0]->data &&
+                    supports(backend->device, u))
+                    next = u;
+            }
+            if (prepare4(&h->input, t->src[1]->data, t->src[0]->ne[0]) && hidden_product(h, t, next)) {
+                if (next)
+                    i++;
                 continue;
+            }
             enum ggml_status status = cpu_part(h, t, 0, t->data);
             h->retries++;
             if (status != GGML_STATUS_SUCCESS)
@@ -704,12 +789,15 @@ static void destroy(ggml_backend_t backend) {
             "cache_bytes=%zu vectors=%llu cpu_vectors=%llu selected_rows=%d plan_hits=%llu submit_us=%llu "
             "collect_us=%llu gaps=%llu ivy_calls=%llu attn_calls=%llu attn_rows=%llu kv_bytes=%llu "
             "kv_skipped=%llu q4_calls=%llu kv_calls=%llu steady_gpu=%llu steady_cpu=%llu projection_us=%llu "
-            "lead_calls=%llu lead_us=%llu\n",
+            "lead_calls=%llu lead_us=%llu hidden_calls=%llu hidden_count=%d hidden_bytes=%llu hidden_us=%llu "
+            "hidden_wait_us=%llu hidden_submit_us=%llu hidden_pairs=%llu\n",
             h->calls, h->gpu_rows, h->cpu_rows, h->retries, h->hits, h->used, h->vectors, h->cpu_vectors,
             h->plan.count ? h->plan.rows[h->plan.best] : h->output_rows, h->reuses, h->submit_ns / 1000,
             h->collect_ns / 1000, (unsigned long long)h->plan.gaps, h->ivy_calls, h->attn_calls, h->attn_rows,
             h->kv_bytes, h->kv_skipped, h->q4_calls, h->kv_calls, h->steady_gpu, h->steady_cpu,
-            h->projection_ns / 1000, h->lead_calls, h->lead_ns / 1000);
+            h->projection_ns / 1000, h->lead_calls, h->lead_ns / 1000, h->hidden_calls, h->hidden_count,
+            h->hidden_bytes, h->hidden_ns / 1000, h->hidden_wait / 1000, h->hidden_submit / 1000,
+            h->hidden_pairs);
     release_exec(h, &h->kv_exec);
     for (int i = 0; i < 8; i++)
         release_exec(h, &h->q4_exec[i]);
@@ -765,6 +853,7 @@ static ggml_backend_t init(ggml_backend_dev_t dev, const char *params) {
     }
     ggml_backend_dev_t cpu = ggml_backend_get_device(h->cpu);
     atomic_init(&h->input.next_row, 0);
+    h->hidden_rows = setting("HELIX_Q4_ROWS", 0, 2048);
     h->lead = setting("HELIX_CPU_LEAD", 0, 75);
     h->ivy = setting("HELIX_IVY", 0, 1) && ivy_available();
     h->threads = (ggml_backend_set_n_threads_t)ggml_backend_reg_get_proc_address(

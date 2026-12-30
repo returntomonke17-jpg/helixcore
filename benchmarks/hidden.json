@@ -1,0 +1,2759 @@
+{
+  "oldS": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 164,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "ivy",
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 13.184492854999917,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 553.002,
+            "prompt_per_token_ms": 553.002,
+            "prompt_per_second": 1.8083117240082316,
+            "predicted_n": 24,
+            "predicted_ms": 12625.492,
+            "predicted_per_token_ms": 548.9344347826087,
+            "predicted_per_second": 1.821711185591817
+          },
+          "memory_kib": {
+            "VmHWM": 4776976,
+            "VmRSS": 4776976,
+            "RssAnon": 187804,
+            "RssFile": 4589172,
+            "VmSwap": 0
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 13.363340866000726,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 568.686,
+              "prompt_per_token_ms": 568.686,
+              "prompt_per_second": 1.7584396310090278,
+              "predicted_n": 24,
+              "predicted_ms": 12788.506,
+              "predicted_per_token_ms": 556.0219999999999,
+              "predicted_per_second": 1.798489987806238
+            },
+            "memory_kib": {
+              "VmHWM": 4778536,
+              "VmRSS": 4778536,
+              "RssAnon": 189364,
+              "RssFile": 4589172,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 13.528824117998738,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 558.391,
+              "prompt_per_token_ms": 558.391,
+              "prompt_per_second": 1.7908598097032367,
+              "predicted_n": 24,
+              "predicted_ms": 12963.859,
+              "predicted_per_token_ms": 563.6460434782609,
+              "predicted_per_second": 1.7741630790646519
+            },
+            "memory_kib": {
+              "VmHWM": 4778956,
+              "VmRSS": 4778956,
+              "RssAnon": 189784,
+              "RssFile": 4589172,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 0,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3604961,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0
+        }
+      },
+      {
+        "mode": "fixed",
+        "cpu_lead": 20,
+        "percent": 8,
+        "warmup": {
+          "seconds": 13.595025799999348,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 556.0,
+            "prompt_per_token_ms": 556.0,
+            "prompt_per_second": 1.7985611510791366,
+            "predicted_n": 24,
+            "predicted_ms": 13032.323,
+            "predicted_per_token_ms": 566.6227391304348,
+            "predicted_per_second": 1.764842691514015
+          },
+          "memory_kib": {
+            "VmHWM": 4904608,
+            "VmRSS": 4845288,
+            "RssAnon": 201924,
+            "RssFile": 4643364,
+            "VmSwap": 0,
+            "i915_resident": 36836
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 13.436110164999263,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 570.754,
+              "prompt_per_token_ms": 570.754,
+              "prompt_per_second": 1.7520683166478026,
+              "predicted_n": 24,
+              "predicted_ms": 12858.915,
+              "predicted_per_token_ms": 559.0832608695653,
+              "predicted_per_second": 1.7886423543510472
+            },
+            "memory_kib": {
+              "VmHWM": 4904608,
+              "VmRSS": 4846856,
+              "RssAnon": 203492,
+              "RssFile": 4643364,
+              "VmSwap": 0,
+              "i915_resident": 36836
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 13.463256850000107,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 565.009,
+              "prompt_per_token_ms": 565.009,
+              "prompt_per_second": 1.7698833115932666,
+              "predicted_n": 24,
+              "predicted_ms": 12891.898,
+              "predicted_per_token_ms": 560.5173043478261,
+              "predicted_per_second": 1.7840662406730181
+            },
+            "memory_kib": {
+              "VmHWM": 4904608,
+              "VmRSS": 4847276,
+              "RssAnon": 203912,
+              "RssFile": 4643364,
+              "VmSwap": 0,
+              "i915_resident": 36836
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 74,
+          "gpu_rows": 833536,
+          "cpu_rows": 10419200,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 33116160,
+          "vectors": 74,
+          "cpu_vectors": 0,
+          "selected_rows": 11264,
+          "plan_hits": 12169,
+          "submit_us": 32198,
+          "collect_us": 4094,
+          "gaps": 0,
+          "steady_gpu": 74,
+          "steady_cpu": 0,
+          "projection_us": 3471488,
+          "lead_us": 685181,
+          "lead_calls": 74,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      }
+    ]
+  },
+  "oldL": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 280,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "fixed",
+        "cpu_lead": 20,
+        "percent": 8,
+        "warmup": {
+          "seconds": 14.49128855500021,
+          "timings": {
+            "cache_n": 3594,
+            "prompt_n": 1,
+            "prompt_ms": 603.629,
+            "prompt_per_token_ms": 603.629,
+            "prompt_per_second": 1.6566467151180608,
+            "predicted_n": 24,
+            "predicted_ms": 13878.342,
+            "predicted_per_token_ms": 603.4061739130435,
+            "predicted_per_second": 1.657258482317268
+          },
+          "memory_kib": {
+            "VmHWM": 4904572,
+            "VmRSS": 4845716,
+            "RssAnon": 202208,
+            "RssFile": 4643508,
+            "VmSwap": 0,
+            "i915_resident": 36836
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+        },
+        "samples": [
+          {
+            "seconds": 14.861123022999891,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 610.673,
+              "prompt_per_token_ms": 610.673,
+              "prompt_per_second": 1.637537601957185,
+              "predicted_n": 24,
+              "predicted_ms": 14240.776,
+              "predicted_per_token_ms": 619.1641739130434,
+              "predicted_per_second": 1.6150805265106338
+            },
+            "memory_kib": {
+              "VmHWM": 4904572,
+              "VmRSS": 4848244,
+              "RssAnon": 204736,
+              "RssFile": 4643508,
+              "VmSwap": 0,
+              "i915_resident": 36836
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          },
+          {
+            "seconds": 14.661898147000102,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 610.952,
+              "prompt_per_token_ms": 610.952,
+              "prompt_per_second": 1.636789796907122,
+              "predicted_n": 24,
+              "predicted_ms": 14041.547,
+              "predicted_per_token_ms": 610.5020434782609,
+              "predicted_per_second": 1.6379961552669375
+            },
+            "memory_kib": {
+              "VmHWM": 4904572,
+              "VmRSS": 4848892,
+              "RssAnon": 205384,
+              "RssFile": 4643508,
+              "VmSwap": 0,
+              "i915_resident": 36836
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          }
+        ],
+        "native": {
+          "matmuls": 74,
+          "gpu_rows": 833536,
+          "cpu_rows": 10419200,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 33116160,
+          "vectors": 74,
+          "cpu_vectors": 0,
+          "selected_rows": 11264,
+          "plan_hits": 12169,
+          "submit_us": 32613,
+          "collect_us": 3963,
+          "gaps": 0,
+          "steady_gpu": 74,
+          "steady_cpu": 0,
+          "projection_us": 3470951,
+          "lead_us": 686626,
+          "lead_calls": 74,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      },
+      {
+        "mode": "ivy",
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 14.5579038270007,
+          "timings": {
+            "cache_n": 3594,
+            "prompt_n": 1,
+            "prompt_ms": 612.131,
+            "prompt_per_token_ms": 612.131,
+            "prompt_per_second": 1.6336372443153508,
+            "predicted_n": 24,
+            "predicted_ms": 13936.256,
+            "predicted_per_token_ms": 605.9241739130434,
+            "predicted_per_second": 1.650371520155772
+          },
+          "memory_kib": {
+            "VmHWM": 4777356,
+            "VmRSS": 4777356,
+            "RssAnon": 188088,
+            "RssFile": 4589268,
+            "VmSwap": 0
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+        },
+        "samples": [
+          {
+            "seconds": 14.58492117700007,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 620.275,
+              "prompt_per_token_ms": 620.275,
+              "prompt_per_second": 1.612188142356213,
+              "predicted_n": 24,
+              "predicted_ms": 13956.583,
+              "predicted_per_token_ms": 606.8079565217391,
+              "predicted_per_second": 1.6479678442782162
+            },
+            "memory_kib": {
+              "VmHWM": 4779884,
+              "VmRSS": 4779884,
+              "RssAnon": 190616,
+              "RssFile": 4589268,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          },
+          {
+            "seconds": 14.690741804000936,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 611.836,
+              "prompt_per_token_ms": 611.836,
+              "prompt_per_second": 1.6344249112507272,
+              "predicted_n": 24,
+              "predicted_ms": 14070.926,
+              "predicted_per_token_ms": 611.7793913043478,
+              "predicted_per_second": 1.6345761465876516
+            },
+            "memory_kib": {
+              "VmHWM": 4780436,
+              "VmRSS": 4780436,
+              "RssAnon": 191168,
+              "RssFile": 4589268,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 0,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3628458,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0
+        }
+      }
+    ]
+  },
+  "firstS": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 164,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "hidden",
+        "q4_rows": 512,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 14.054933662000622,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 758.788,
+            "prompt_per_token_ms": 758.788,
+            "prompt_per_second": 1.317891163276172,
+            "predicted_n": 24,
+            "predicted_ms": 13288.682,
+            "predicted_per_token_ms": 577.7687826086957,
+            "predicted_per_second": 1.7307961767765982
+          },
+          "memory_kib": {
+            "VmHWM": 4846748,
+            "VmRSS": 4846748,
+            "RssAnon": 203524,
+            "RssFile": 4643224,
+            "VmSwap": 0,
+            "i915_resident": 88520
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 13.712210894000236,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 589.57,
+              "prompt_per_token_ms": 589.57,
+              "prompt_per_second": 1.6961514323998845,
+              "predicted_n": 24,
+              "predicted_ms": 13115.893,
+              "predicted_per_token_ms": 570.2562173913044,
+              "predicted_per_second": 1.753597715382399
+            },
+            "memory_kib": {
+              "VmHWM": 4847832,
+              "VmRSS": 4847832,
+              "RssAnon": 204608,
+              "RssFile": 4643224,
+              "VmSwap": 0,
+              "i915_resident": 88520
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 13.932369258000108,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 584.804,
+              "prompt_per_token_ms": 584.804,
+              "prompt_per_second": 1.7099746239765803,
+              "predicted_n": 24,
+              "predicted_ms": 13341.678,
+              "predicted_per_token_ms": 580.0729565217391,
+              "predicted_per_second": 1.723921083989585
+            },
+            "memory_kib": {
+              "VmHWM": 4848252,
+              "VmRSS": 4848252,
+              "RssAnon": 205028,
+              "RssFile": 4643224,
+              "VmSwap": 0,
+              "i915_resident": 88520
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 64225280,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3634887,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_calls": 4036,
+          "hidden_count": 56,
+          "hidden_bytes": 64225280,
+          "hidden_us": 17263352,
+          "hidden_wait_us": 211218,
+          "hidden_submit_us": 1088382,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      }
+    ]
+  },
+  "cpuS": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 164,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "ivy",
+        "q4_rows": 0,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 13.445111158000145,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 572.834,
+            "prompt_per_token_ms": 572.834,
+            "prompt_per_second": 1.7457064350230609,
+            "predicted_n": 24,
+            "predicted_ms": 12866.045,
+            "predicted_per_token_ms": 559.3932608695652,
+            "predicted_per_second": 1.7876511391029644
+          },
+          "memory_kib": {
+            "VmHWM": 4777156,
+            "VmRSS": 4777156,
+            "RssAnon": 187792,
+            "RssFile": 4589364,
+            "VmSwap": 0
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 13.427837448998616,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 570.709,
+              "prompt_per_token_ms": 570.709,
+              "prompt_per_second": 1.752206465992301,
+              "predicted_n": 24,
+              "predicted_ms": 12850.867,
+              "predicted_per_token_ms": 558.733347826087,
+              "predicted_per_second": 1.7897625117433709
+            },
+            "memory_kib": {
+              "VmHWM": 4778724,
+              "VmRSS": 4778724,
+              "RssAnon": 189360,
+              "RssFile": 4589364,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 13.562056361999566,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 576.601,
+              "prompt_per_token_ms": 576.601,
+              "prompt_per_second": 1.7343015360708705,
+              "predicted_n": 24,
+              "predicted_ms": 12979.205,
+              "predicted_per_token_ms": 564.3132608695652,
+              "predicted_per_second": 1.7720653922948286
+            },
+            "memory_kib": {
+              "VmHWM": 4779144,
+              "VmRSS": 4779144,
+              "RssAnon": 189780,
+              "RssFile": 4589364,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 0,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3661806,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_calls": 0,
+          "hidden_count": 0,
+          "hidden_bytes": 0,
+          "hidden_us": 0,
+          "hidden_wait_us": 0,
+          "hidden_submit_us": 0,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0
+        }
+      }
+    ]
+  },
+  "cpuL": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 280,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "ivy",
+        "q4_rows": 0,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 14.357326442999693,
+          "timings": {
+            "cache_n": 3594,
+            "prompt_n": 1,
+            "prompt_ms": 603.778,
+            "prompt_per_token_ms": 603.778,
+            "prompt_per_second": 1.6562378887604383,
+            "predicted_n": 24,
+            "predicted_ms": 13745.265,
+            "predicted_per_token_ms": 597.6202173913043,
+            "predicted_per_second": 1.6733034976044479
+          },
+          "memory_kib": {
+            "VmHWM": 4777344,
+            "VmRSS": 4777344,
+            "RssAnon": 188076,
+            "RssFile": 4589268,
+            "VmSwap": 0
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+        },
+        "samples": [
+          {
+            "seconds": 14.657156657000087,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 619.571,
+              "prompt_per_token_ms": 619.571,
+              "prompt_per_second": 1.6140200235324118,
+              "predicted_n": 24,
+              "predicted_ms": 14029.189,
+              "predicted_per_token_ms": 609.9647391304349,
+              "predicted_per_second": 1.6394390295832497
+            },
+            "memory_kib": {
+              "VmHWM": 4779876,
+              "VmRSS": 4779876,
+              "RssAnon": 190608,
+              "RssFile": 4589268,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          },
+          {
+            "seconds": 14.668556962000366,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 618.004,
+              "prompt_per_token_ms": 618.004,
+              "prompt_per_second": 1.6181125041261868,
+              "predicted_n": 24,
+              "predicted_ms": 14041.729,
+              "predicted_per_token_ms": 610.5099565217391,
+              "predicted_per_second": 1.637974924597961
+            },
+            "memory_kib": {
+              "VmHWM": 4780428,
+              "VmRSS": 4780428,
+              "RssAnon": 191160,
+              "RssFile": 4589268,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 0,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3648310,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_calls": 0,
+          "hidden_count": 0,
+          "hidden_bytes": 0,
+          "hidden_us": 0,
+          "hidden_wait_us": 0,
+          "hidden_submit_us": 0,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0
+        }
+      }
+    ]
+  },
+  "firstL": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 280,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "hidden",
+        "q4_rows": 512,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 15.250904634998733,
+          "timings": {
+            "cache_n": 3594,
+            "prompt_n": 1,
+            "prompt_ms": 790.25,
+            "prompt_per_token_ms": 790.25,
+            "prompt_per_second": 1.2654223347042075,
+            "predicted_n": 24,
+            "predicted_ms": 14451.962,
+            "predicted_per_token_ms": 628.3461739130435,
+            "predicted_per_second": 1.5914794129682877
+          },
+          "memory_kib": {
+            "VmHWM": 4846912,
+            "VmRSS": 4846912,
+            "RssAnon": 203788,
+            "RssFile": 4643124,
+            "VmSwap": 0,
+            "i915_resident": 88520
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 14.79594256999917,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 630.407,
+              "prompt_per_token_ms": 630.407,
+              "prompt_per_second": 1.5862768021294178,
+              "predicted_n": 24,
+              "predicted_ms": 14157.594,
+              "predicted_per_token_ms": 615.5475652173913,
+              "predicted_per_second": 1.6245698245054916
+            },
+            "memory_kib": {
+              "VmHWM": 4848924,
+              "VmRSS": 4848924,
+              "RssAnon": 205800,
+              "RssFile": 4643124,
+              "VmSwap": 0,
+              "i915_resident": 88520
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 14.856610828001067,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 624.278,
+              "prompt_per_token_ms": 624.278,
+              "prompt_per_second": 1.6018504576486756,
+              "predicted_n": 24,
+              "predicted_ms": 14224.295,
+              "predicted_per_token_ms": 618.4476086956522,
+              "predicted_per_second": 1.616951841901479
+            },
+            "memory_kib": {
+              "VmHWM": 4849476,
+              "VmRSS": 4849476,
+              "RssAnon": 206352,
+              "RssFile": 4643124,
+              "VmSwap": 0,
+              "i915_resident": 88520
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 64225280,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3613664,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 0,
+          "hidden_calls": 4036,
+          "hidden_count": 56,
+          "hidden_bytes": 64225280,
+          "hidden_us": 17097643,
+          "hidden_wait_us": 209041,
+          "hidden_submit_us": 1089369,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      }
+    ]
+  },
+  "pairL": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 280,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "hidden",
+        "q4_rows": 512,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 14.71638331900067,
+          "timings": {
+            "cache_n": 3594,
+            "prompt_n": 1,
+            "prompt_ms": 776.922,
+            "prompt_per_token_ms": 776.922,
+            "prompt_per_second": 1.28713049701257,
+            "predicted_n": 24,
+            "predicted_ms": 13931.037,
+            "predicted_per_token_ms": 605.6972608695652,
+            "predicted_per_second": 1.6509898006874866
+          },
+          "memory_kib": {
+            "VmHWM": 4848268,
+            "VmRSS": 4848268,
+            "RssAnon": 204956,
+            "RssFile": 4643312,
+            "VmSwap": 0,
+            "i915_resident": 88628
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 14.548397955000837,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 620.211,
+              "prompt_per_token_ms": 620.211,
+              "prompt_per_second": 1.6123545051603405,
+              "predicted_n": 24,
+              "predicted_ms": 13919.687,
+              "predicted_per_token_ms": 605.2037826086956,
+              "predicted_per_second": 1.6523360043943518
+            },
+            "memory_kib": {
+              "VmHWM": 4848924,
+              "VmRSS": 4848924,
+              "RssAnon": 205612,
+              "RssFile": 4643312,
+              "VmSwap": 0,
+              "i915_resident": 88628
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 14.868808790000912,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 609.958,
+              "prompt_per_token_ms": 609.958,
+              "prompt_per_second": 1.6394571429508262,
+              "predicted_n": 24,
+              "predicted_ms": 14250.563,
+              "predicted_per_token_ms": 619.5896956521739,
+              "predicted_per_second": 1.6139713216944482
+            },
+            "memory_kib": {
+              "VmHWM": 4849476,
+              "VmRSS": 4849476,
+              "RssAnon": 206164,
+              "RssFile": 4643312,
+              "VmSwap": 0,
+              "i915_resident": 88628
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 64225280,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3633582,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 2018,
+          "hidden_calls": 2018,
+          "hidden_count": 28,
+          "hidden_bytes": 64225280,
+          "hidden_us": 16573684,
+          "hidden_wait_us": 121053,
+          "hidden_submit_us": 582176,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      }
+    ]
+  },
+  "pairS": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 164,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "hidden",
+        "q4_rows": 512,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 13.746351238998614,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 731.49,
+            "prompt_per_token_ms": 731.49,
+            "prompt_per_second": 1.3670726872547814,
+            "predicted_n": 24,
+            "predicted_ms": 13008.146,
+            "predicted_per_token_ms": 565.5715652173914,
+            "predicted_per_second": 1.768122836259679
+          },
+          "memory_kib": {
+            "VmHWM": 4847848,
+            "VmRSS": 4847848,
+            "RssAnon": 204644,
+            "RssFile": 4643204,
+            "VmSwap": 0,
+            "i915_resident": 88612
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 13.47884239800078,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 584.31,
+              "prompt_per_token_ms": 584.31,
+              "prompt_per_second": 1.7114203077133714,
+              "predicted_n": 24,
+              "predicted_ms": 12888.227,
+              "predicted_per_token_ms": 560.3576956521739,
+              "predicted_per_second": 1.7845744026699715
+            },
+            "memory_kib": {
+              "VmHWM": 4848280,
+              "VmRSS": 4848280,
+              "RssAnon": 205076,
+              "RssFile": 4643204,
+              "VmSwap": 0,
+              "i915_resident": 88612
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 13.452534452999316,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 569.462,
+              "prompt_per_token_ms": 569.462,
+              "prompt_per_second": 1.756043423441775,
+              "predicted_n": 24,
+              "predicted_ms": 12876.777,
+              "predicted_per_token_ms": 559.8598695652174,
+              "predicted_per_second": 1.786161242056145
+            },
+            "memory_kib": {
+              "VmHWM": 4848700,
+              "VmRSS": 4848700,
+              "RssAnon": 205496,
+              "RssFile": 4643204,
+              "VmSwap": 0,
+              "i915_resident": 88612
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 64225280,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3623258,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 2018,
+          "hidden_calls": 2018,
+          "hidden_count": 28,
+          "hidden_bytes": 64225280,
+          "hidden_us": 16511377,
+          "hidden_wait_us": 116036,
+          "hidden_submit_us": 579612,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      }
+    ]
+  },
+  "rowL": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 280,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "hidden",
+        "q4_rows": 512,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 15.110515230999226,
+          "timings": {
+            "cache_n": 3594,
+            "prompt_n": 1,
+            "prompt_ms": 783.412,
+            "prompt_per_token_ms": 783.412,
+            "prompt_per_second": 1.2764675547476934,
+            "predicted_n": 24,
+            "predicted_ms": 14318.209,
+            "predicted_per_token_ms": 622.5308260869566,
+            "predicted_per_second": 1.606346156841264
+          },
+          "memory_kib": {
+            "VmHWM": 4848240,
+            "VmRSS": 4848240,
+            "RssAnon": 205020,
+            "RssFile": 4643220,
+            "VmSwap": 0,
+            "i915_resident": 88488
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+        },
+        "samples": [
+          {
+            "seconds": 14.551188550998631,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 624.065,
+              "prompt_per_token_ms": 624.065,
+              "prompt_per_second": 1.6023971861905408,
+              "predicted_n": 24,
+              "predicted_ms": 13919.028,
+              "predicted_per_token_ms": 605.1751304347827,
+              "predicted_per_second": 1.6524142346721338
+            },
+            "memory_kib": {
+              "VmHWM": 4848800,
+              "VmRSS": 4848800,
+              "RssAnon": 205580,
+              "RssFile": 4643220,
+              "VmSwap": 0,
+              "i915_resident": 88488
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          },
+          {
+            "seconds": 14.450949129999572,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 606.015,
+              "prompt_per_token_ms": 606.015,
+              "prompt_per_second": 1.6501241718439312,
+              "predicted_n": 24,
+              "predicted_ms": 13836.777,
+              "predicted_per_token_ms": 601.599,
+              "predicted_per_second": 1.6622368055797965
+            },
+            "memory_kib": {
+              "VmHWM": 4849352,
+              "VmRSS": 4849352,
+              "RssAnon": 206132,
+              "RssFile": 4643220,
+              "VmSwap": 0,
+              "i915_resident": 88488
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 64225280,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3612202,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 2018,
+          "hidden_calls": 2018,
+          "hidden_count": 28,
+          "hidden_bytes": 64225280,
+          "hidden_us": 16486470,
+          "hidden_wait_us": 95486,
+          "hidden_submit_us": 579575,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      }
+    ]
+  },
+  "rowS": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 164,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "hidden",
+        "q4_rows": 512,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 13.988773908999065,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 721.265,
+            "prompt_per_token_ms": 721.265,
+            "prompt_per_second": 1.3864529680491913,
+            "predicted_n": 24,
+            "predicted_ms": 13260.413,
+            "predicted_per_token_ms": 576.5396956521739,
+            "predicted_per_second": 1.734485947006326
+          },
+          "memory_kib": {
+            "VmHWM": 4847948,
+            "VmRSS": 4847948,
+            "RssAnon": 204692,
+            "RssFile": 4643256,
+            "VmSwap": 0,
+            "i915_resident": 88544
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 13.660162165999282,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 571.374,
+              "prompt_per_token_ms": 571.374,
+              "prompt_per_second": 1.7501671409619617,
+              "predicted_n": 24,
+              "predicted_ms": 13081.516,
+              "predicted_per_token_ms": 568.7615652173913,
+              "predicted_per_second": 1.758206006092872
+            },
+            "memory_kib": {
+              "VmHWM": 4848380,
+              "VmRSS": 4848380,
+              "RssAnon": 205124,
+              "RssFile": 4643256,
+              "VmSwap": 0,
+              "i915_resident": 88544
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 13.55408339799942,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 552.484,
+              "prompt_per_token_ms": 552.484,
+              "prompt_per_second": 1.8100071676283838,
+              "predicted_n": 24,
+              "predicted_ms": 12995.078,
+              "predicted_per_token_ms": 565.0033913043478,
+              "predicted_per_second": 1.769900880933535
+            },
+            "memory_kib": {
+              "VmHWM": 4848800,
+              "VmRSS": 4848800,
+              "RssAnon": 205544,
+              "RssFile": 4643256,
+              "VmSwap": 0,
+              "i915_resident": 88544
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 64225280,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3659144,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 2018,
+          "hidden_calls": 2018,
+          "hidden_count": 28,
+          "hidden_bytes": 64225280,
+          "hidden_us": 16715738,
+          "hidden_wait_us": 96091,
+          "hidden_submit_us": 585848,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      }
+    ]
+  },
+  "wideS": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 164,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "ivy",
+        "q4_rows": 0,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 13.398618661,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 557.794,
+            "prompt_per_token_ms": 557.794,
+            "prompt_per_second": 1.7927765447459099,
+            "predicted_n": 24,
+            "predicted_ms": 12834.067,
+            "predicted_per_token_ms": 558.0029130434782,
+            "predicted_per_second": 1.7921053396401936
+          },
+          "memory_kib": {
+            "VmHWM": 4776984,
+            "VmRSS": 4776984,
+            "RssAnon": 187692,
+            "RssFile": 4589292,
+            "VmSwap": 0
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 13.256123893999757,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 545.426,
+              "prompt_per_token_ms": 545.426,
+              "prompt_per_second": 1.833429282799133,
+              "predicted_n": 24,
+              "predicted_ms": 12703.904,
+              "predicted_per_token_ms": 552.343652173913,
+              "predicted_per_second": 1.8104670816152262
+            },
+            "memory_kib": {
+              "VmHWM": 4778552,
+              "VmRSS": 4778552,
+              "RssAnon": 189260,
+              "RssFile": 4589292,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 13.432608690000052,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 564.946,
+              "prompt_per_token_ms": 564.946,
+              "prompt_per_second": 1.770080680277407,
+              "predicted_n": 24,
+              "predicted_ms": 12860.492,
+              "predicted_per_token_ms": 559.1518260869565,
+              "predicted_per_second": 1.7884230245623574
+            },
+            "memory_kib": {
+              "VmHWM": 4778980,
+              "VmRSS": 4778980,
+              "RssAnon": 189688,
+              "RssFile": 4589292,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 0,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3607860,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 0,
+          "hidden_calls": 0,
+          "hidden_count": 0,
+          "hidden_bytes": 0,
+          "hidden_us": 0,
+          "hidden_wait_us": 0,
+          "hidden_submit_us": 0,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0
+        }
+      },
+      {
+        "mode": "hidden",
+        "q4_rows": 1024,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 13.904458774999512,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 875.321,
+            "prompt_per_token_ms": 875.321,
+            "prompt_per_second": 1.1424380313050868,
+            "predicted_n": 24,
+            "predicted_ms": 13022.512,
+            "predicted_per_token_ms": 566.1961739130435,
+            "predicted_per_second": 1.7661723022409193
+          },
+          "memory_kib": {
+            "VmHWM": 4852436,
+            "VmRSS": 4852436,
+            "RssAnon": 209168,
+            "RssFile": 4643268,
+            "VmSwap": 0,
+            "i915_resident": 174724
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (points) and the faces (poly"
+        },
+        "samples": [
+          {
+            "seconds": 13.367958409000494,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 565.122,
+              "prompt_per_token_ms": 565.122,
+              "prompt_per_second": 1.7695294113483462,
+              "predicted_n": 24,
+              "predicted_ms": 12794.829,
+              "predicted_per_token_ms": 556.2969130434783,
+              "predicted_per_second": 1.7976012027984118
+            },
+            "memory_kib": {
+              "VmHWM": 4852868,
+              "VmRSS": 4852868,
+              "RssAnon": 209600,
+              "RssFile": 4643268,
+              "VmSwap": 0,
+              "i915_resident": 174724
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (points) and the faces (poly"
+          },
+          {
+            "seconds": 13.324491778001175,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 556.541,
+              "prompt_per_token_ms": 556.541,
+              "prompt_per_second": 1.7968128134315349,
+              "predicted_n": 24,
+              "predicted_ms": 12761.662,
+              "predicted_per_token_ms": 554.8548695652174,
+              "predicted_per_second": 1.8022730895082473
+            },
+            "memory_kib": {
+              "VmHWM": 4853288,
+              "VmRSS": 4853288,
+              "RssAnon": 210020,
+              "RssFile": 4643268,
+              "VmSwap": 0,
+              "i915_resident": 174724
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (points) and the faces (poly"
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 128450560,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3640859,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 2018,
+          "hidden_calls": 2018,
+          "hidden_count": 28,
+          "hidden_bytes": 128450560,
+          "hidden_us": 16163847,
+          "hidden_wait_us": 99139,
+          "hidden_submit_us": 581178,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      }
+    ]
+  },
+  "wideL": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 280,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "hidden",
+        "q4_rows": 1024,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 14.923408174998258,
+          "timings": {
+            "cache_n": 3594,
+            "prompt_n": 1,
+            "prompt_ms": 914.635,
+            "prompt_per_token_ms": 914.635,
+            "prompt_per_second": 1.0933323128898413,
+            "predicted_n": 24,
+            "predicted_ms": 14000.035,
+            "predicted_per_token_ms": 608.6971739130435,
+            "predicted_per_second": 1.6428530357245537
+          },
+          "memory_kib": {
+            "VmHWM": 4852744,
+            "VmRSS": 4852744,
+            "RssAnon": 209496,
+            "RssFile": 4643248,
+            "VmSwap": 0,
+            "i915_resident": 174668
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+        },
+        "samples": [
+          {
+            "seconds": 14.661226919999535,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 621.992,
+              "prompt_per_token_ms": 621.992,
+              "prompt_per_second": 1.607737720099294,
+              "predicted_n": 24,
+              "predicted_ms": 14030.687,
+              "predicted_per_token_ms": 610.0298695652174,
+              "predicted_per_second": 1.6392639932741713
+            },
+            "memory_kib": {
+              "VmHWM": 4853304,
+              "VmRSS": 4853304,
+              "RssAnon": 210056,
+              "RssFile": 4643248,
+              "VmSwap": 0,
+              "i915_resident": 174668
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          },
+          {
+            "seconds": 14.475614807000966,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 610.291,
+              "prompt_per_token_ms": 610.291,
+              "prompt_per_second": 1.6385625873558678,
+              "predicted_n": 24,
+              "predicted_ms": 13857.403,
+              "predicted_per_token_ms": 602.4957826086957,
+              "predicted_per_second": 1.659762655383552
+            },
+            "memory_kib": {
+              "VmHWM": 4853856,
+              "VmRSS": 4853856,
+              "RssAnon": 210608,
+              "RssFile": 4643248,
+              "VmSwap": 0,
+              "i915_resident": 174668
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 128450560,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3623432,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 2018,
+          "hidden_calls": 2018,
+          "hidden_count": 28,
+          "hidden_bytes": 128450560,
+          "hidden_us": 16162632,
+          "hidden_wait_us": 99749,
+          "hidden_submit_us": 581085,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      },
+      {
+        "mode": "ivy",
+        "q4_rows": 0,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 14.639236646999052,
+          "timings": {
+            "cache_n": 3594,
+            "prompt_n": 1,
+            "prompt_ms": 611.764,
+            "prompt_per_token_ms": 611.764,
+            "prompt_per_second": 1.6346172707122355,
+            "predicted_n": 24,
+            "predicted_ms": 14018.456,
+            "predicted_per_token_ms": 609.4980869565218,
+            "predicted_per_second": 1.6406942390802524
+          },
+          "memory_kib": {
+            "VmHWM": 4777220,
+            "VmRSS": 4777220,
+            "RssAnon": 188012,
+            "RssFile": 4589208,
+            "VmSwap": 0
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+        },
+        "samples": [
+          {
+            "seconds": 14.88319548599975,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 628.464,
+              "prompt_per_token_ms": 628.464,
+              "prompt_per_second": 1.5911810382138036,
+              "predicted_n": 24,
+              "predicted_ms": 14245.951,
+              "predicted_per_token_ms": 619.3891739130435,
+              "predicted_per_second": 1.6144938305628034
+            },
+            "memory_kib": {
+              "VmHWM": 4779728,
+              "VmRSS": 4779728,
+              "RssAnon": 190520,
+              "RssFile": 4589208,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          },
+          {
+            "seconds": 14.665134965000107,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 629.877,
+              "prompt_per_token_ms": 629.877,
+              "prompt_per_second": 1.5876115495565009,
+              "predicted_n": 24,
+              "predicted_ms": 14027.235,
+              "predicted_per_token_ms": 609.8797826086957,
+              "predicted_per_second": 1.639667404160549
+            },
+            "memory_kib": {
+              "VmHWM": 4780284,
+              "VmRSS": 4780284,
+              "RssAnon": 191076,
+              "RssFile": 4589208,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 0,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3659197,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 0,
+          "hidden_calls": 0,
+          "hidden_count": 0,
+          "hidden_bytes": 0,
+          "hidden_us": 0,
+          "hidden_wait_us": 0,
+          "hidden_submit_us": 0,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0
+        }
+      }
+    ]
+  },
+  "finalL": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 280,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "ivy",
+        "q4_rows": 0,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 14.45692445199893,
+          "timings": {
+            "cache_n": 3594,
+            "prompt_n": 1,
+            "prompt_ms": 599.401,
+            "prompt_per_token_ms": 599.401,
+            "prompt_per_second": 1.668332218331301,
+            "predicted_n": 24,
+            "predicted_ms": 13848.785,
+            "predicted_per_token_ms": 602.1210869565217,
+            "predicted_per_second": 1.6607955138302746
+          },
+          "memory_kib": {
+            "VmHWM": 4777256,
+            "VmRSS": 4777256,
+            "RssAnon": 188016,
+            "RssFile": 4589240,
+            "VmSwap": 0
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+        },
+        "samples": [
+          {
+            "seconds": 14.369700766999813,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 605.397,
+              "prompt_per_token_ms": 605.397,
+              "prompt_per_second": 1.651808647878995,
+              "predicted_n": 24,
+              "predicted_ms": 13756.514,
+              "predicted_per_token_ms": 598.1093043478261,
+              "predicted_per_second": 1.6719352010254924
+            },
+            "memory_kib": {
+              "VmHWM": 4779764,
+              "VmRSS": 4779764,
+              "RssAnon": 190524,
+              "RssFile": 4589240,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          },
+          {
+            "seconds": 14.413660472999254,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 606.118,
+              "prompt_per_token_ms": 606.118,
+              "prompt_per_second": 1.6498437597959472,
+              "predicted_n": 24,
+              "predicted_ms": 13798.791,
+              "predicted_per_token_ms": 599.9474347826086,
+              "predicted_per_second": 1.6668126939526804
+            },
+            "memory_kib": {
+              "VmHWM": 4780320,
+              "VmRSS": 4780320,
+              "RssAnon": 191080,
+              "RssFile": 4589240,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 0,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3618913,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 0,
+          "hidden_calls": 0,
+          "hidden_count": 0,
+          "hidden_bytes": 0,
+          "hidden_us": 0,
+          "hidden_wait_us": 0,
+          "hidden_submit_us": 0,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0
+        }
+      },
+      {
+        "mode": "hidden",
+        "q4_rows": 1024,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 14.822764733999065,
+          "timings": {
+            "cache_n": 3594,
+            "prompt_n": 1,
+            "prompt_ms": 946.92,
+            "prompt_per_token_ms": 946.92,
+            "prompt_per_second": 1.0560554217885354,
+            "predicted_n": 24,
+            "predicted_ms": 13866.618,
+            "predicted_per_token_ms": 602.8964347826087,
+            "predicted_per_second": 1.6586596674113325
+          },
+          "memory_kib": {
+            "VmHWM": 4852668,
+            "VmRSS": 4852668,
+            "RssAnon": 209448,
+            "RssFile": 4643220,
+            "VmSwap": 0,
+            "i915_resident": 174700
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+        },
+        "samples": [
+          {
+            "seconds": 14.516779599000074,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 612.506,
+              "prompt_per_token_ms": 612.506,
+              "prompt_per_second": 1.6326370680450477,
+              "predicted_n": 24,
+              "predicted_ms": 13895.449,
+              "predicted_per_token_ms": 604.1499565217391,
+              "predicted_per_second": 1.6552181941008166
+            },
+            "memory_kib": {
+              "VmHWM": 4853232,
+              "VmRSS": 4853232,
+              "RssAnon": 210012,
+              "RssFile": 4643220,
+              "VmSwap": 0,
+              "i915_resident": 174700
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          },
+          {
+            "seconds": 14.561187706000055,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 614.848,
+              "prompt_per_token_ms": 614.848,
+              "prompt_per_second": 1.6264182367024047,
+              "predicted_n": 24,
+              "predicted_ms": 13938.144,
+              "predicted_per_token_ms": 606.0062608695653,
+              "predicted_per_second": 1.6501479680508395
+            },
+            "memory_kib": {
+              "VmHWM": 4853784,
+              "VmRSS": 4853784,
+              "RssAnon": 210564,
+              "RssFile": 4643220,
+              "VmSwap": 0,
+              "i915_resident": 174700
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 128450560,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3634161,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 2018,
+          "hidden_calls": 2018,
+          "hidden_count": 28,
+          "hidden_bytes": 128450560,
+          "hidden_us": 16158936,
+          "hidden_wait_us": 102626,
+          "hidden_submit_us": 583568,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      }
+    ]
+  },
+  "finalS": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 164,
+    "cache_mib": 128,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "hidden",
+        "q4_rows": 1024,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 13.949531952999678,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 867.664,
+            "prompt_per_token_ms": 867.664,
+            "prompt_per_second": 1.1525198694425491,
+            "predicted_n": 24,
+            "predicted_ms": 13073.817,
+            "predicted_per_token_ms": 568.4268260869565,
+            "predicted_per_second": 1.7592413906359559
+          },
+          "memory_kib": {
+            "VmHWM": 4852312,
+            "VmRSS": 4852312,
+            "RssAnon": 209128,
+            "RssFile": 4643184,
+            "VmSwap": 0,
+            "i915_resident": 174716
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 13.486821361000693,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 566.994,
+              "prompt_per_token_ms": 566.994,
+              "prompt_per_second": 1.7636870936905857,
+              "predicted_n": 24,
+              "predicted_ms": 12913.819,
+              "predicted_per_token_ms": 561.4703913043478,
+              "predicted_per_second": 1.7810378169308398
+            },
+            "memory_kib": {
+              "VmHWM": 4852744,
+              "VmRSS": 4852744,
+              "RssAnon": 209560,
+              "RssFile": 4643184,
+              "VmSwap": 0,
+              "i915_resident": 174716
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 13.707971658001043,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 579.406,
+              "prompt_per_token_ms": 579.406,
+              "prompt_per_second": 1.7259054963186438,
+              "predicted_n": 24,
+              "predicted_ms": 13120.96,
+              "predicted_per_token_ms": 570.4765217391304,
+              "predicted_per_second": 1.7529205180108776
+            },
+            "memory_kib": {
+              "VmHWM": 4853164,
+              "VmRSS": 4853164,
+              "RssAnon": 209980,
+              "RssFile": 4643184,
+              "VmSwap": 0,
+              "i915_resident": 174716
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 128450560,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3678469,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 2018,
+          "hidden_calls": 2018,
+          "hidden_count": 28,
+          "hidden_bytes": 128450560,
+          "hidden_us": 16462137,
+          "hidden_wait_us": 101606,
+          "hidden_submit_us": 591261,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      },
+      {
+        "mode": "ivy",
+        "q4_rows": 0,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 13.28325454500009,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 567.787,
+            "prompt_per_token_ms": 567.787,
+            "prompt_per_second": 1.7612238392213981,
+            "predicted_n": 24,
+            "predicted_ms": 12709.048,
+            "predicted_per_token_ms": 552.5673043478262,
+            "predicted_per_second": 1.8097342932373846
+          },
+          "memory_kib": {
+            "VmHWM": 4776944,
+            "VmRSS": 4776944,
+            "RssAnon": 187688,
+            "RssFile": 4589256,
+            "VmSwap": 0
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 13.300374476999423,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 560.963,
+              "prompt_per_token_ms": 560.963,
+              "prompt_per_second": 1.782648766496186,
+              "predicted_n": 24,
+              "predicted_ms": 12732.815,
+              "predicted_per_token_ms": 553.6006521739131,
+              "predicted_per_second": 1.8063562535071782
+            },
+            "memory_kib": {
+              "VmHWM": 4778512,
+              "VmRSS": 4778512,
+              "RssAnon": 189256,
+              "RssFile": 4589256,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 13.333557615000245,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 571.262,
+              "prompt_per_token_ms": 571.262,
+              "prompt_per_second": 1.7505102737447968,
+              "predicted_n": 24,
+              "predicted_ms": 12756.269,
+              "predicted_per_token_ms": 554.6203913043479,
+              "predicted_per_second": 1.8030350410453087
+            },
+            "memory_kib": {
+              "VmHWM": 4778932,
+              "VmRSS": 4778932,
+              "RssAnon": 189676,
+              "RssFile": 4589256,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 0,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3615285,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 0,
+          "hidden_calls": 0,
+          "hidden_count": 0,
+          "hidden_bytes": 0,
+          "hidden_us": 0,
+          "hidden_wait_us": 0,
+          "hidden_submit_us": 0,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0
+        }
+      }
+    ]
+  },
+  "moreS": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 164,
+    "cache_mib": 224,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "ivy",
+        "q4_rows": 0,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 13.305166914000438,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 557.345,
+            "prompt_per_token_ms": 557.345,
+            "prompt_per_second": 1.794220814755672,
+            "predicted_n": 24,
+            "predicted_ms": 12741.463,
+            "predicted_per_token_ms": 553.9766521739131,
+            "predicted_per_second": 1.8051302271960448
+          },
+          "memory_kib": {
+            "VmHWM": 4776920,
+            "VmRSS": 4776920,
+            "RssAnon": 187692,
+            "RssFile": 4589228,
+            "VmSwap": 0
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 13.3898627210001,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 562.344,
+              "prompt_per_token_ms": 562.344,
+              "prompt_per_second": 1.7782709515883515,
+              "predicted_n": 24,
+              "predicted_ms": 12821.304,
+              "predicted_per_token_ms": 557.448,
+              "predicted_per_second": 1.793889295503796
+            },
+            "memory_kib": {
+              "VmHWM": 4778488,
+              "VmRSS": 4778488,
+              "RssAnon": 189260,
+              "RssFile": 4589228,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 13.538089462999778,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 571.799,
+              "prompt_per_token_ms": 571.799,
+              "prompt_per_second": 1.7488662974226958,
+              "predicted_n": 24,
+              "predicted_ms": 12959.787,
+              "predicted_per_token_ms": 563.469,
+              "predicted_per_second": 1.7747205258851864
+            },
+            "memory_kib": {
+              "VmHWM": 4778908,
+              "VmRSS": 4778908,
+              "RssAnon": 189680,
+              "RssFile": 4589228,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 0,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3640632,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 0,
+          "hidden_calls": 0,
+          "hidden_count": 0,
+          "hidden_bytes": 0,
+          "hidden_us": 0,
+          "hidden_wait_us": 0,
+          "hidden_submit_us": 0,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0
+        }
+      },
+      {
+        "mode": "hidden",
+        "q4_rows": 1536,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 15.61490371599939,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 1243.584,
+            "prompt_per_token_ms": 1243.584,
+            "prompt_per_second": 0.8041274252483145,
+            "predicted_n": 24,
+            "predicted_ms": 14364.622,
+            "predicted_per_token_ms": 624.5487826086957,
+            "predicted_per_second": 1.6011559510580928
+          },
+          "memory_kib": {
+            "VmHWM": 4856176,
+            "VmRSS": 4844188,
+            "RssAnon": 201676,
+            "RssFile": 4642512,
+            "VmSwap": 0,
+            "i915_resident": 232232
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        "samples": [
+          {
+            "seconds": 14.883210260999476,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 628.627,
+              "prompt_per_token_ms": 628.627,
+              "prompt_per_second": 1.5907684525163572,
+              "predicted_n": 24,
+              "predicted_ms": 14248.553,
+              "predicted_per_token_ms": 619.5023043478261,
+              "predicted_per_second": 1.6141989997159711
+            },
+            "memory_kib": {
+              "VmHWM": 4856176,
+              "VmRSS": 4845784,
+              "RssAnon": 203272,
+              "RssFile": 4642512,
+              "VmSwap": 0,
+              "i915_resident": 232232
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          },
+          {
+            "seconds": 14.845072993997746,
+            "timings": {
+              "cache_n": 2086,
+              "prompt_n": 1,
+              "prompt_ms": 617.636,
+              "prompt_per_token_ms": 617.636,
+              "prompt_per_second": 1.619076608228795,
+              "predicted_n": 24,
+              "predicted_ms": 14220.87,
+              "predicted_per_token_ms": 618.2986956521739,
+              "predicted_per_second": 1.6173412737757955
+            },
+            "memory_kib": {
+              "VmHWM": 4856176,
+              "VmRSS": 4846212,
+              "RssAnon": 203700,
+              "RssFile": 4642512,
+              "VmSwap": 0,
+              "i915_resident": 232232
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 192675840,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3687789,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 2018,
+          "hidden_calls": 2018,
+          "hidden_count": 28,
+          "hidden_bytes": 192675840,
+          "hidden_us": 20180262,
+          "hidden_wait_us": 4162149,
+          "hidden_submit_us": 635978,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      }
+    ]
+  },
+  "moreL": {
+    "context": 4096,
+    "kv_cache": "q8_0",
+    "objects": 280,
+    "cache_mib": 224,
+    "seed_timings": null,
+    "results": [
+      {
+        "mode": "hidden",
+        "q4_rows": 1536,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 16.884356124999613,
+          "timings": {
+            "cache_n": 3594,
+            "prompt_n": 1,
+            "prompt_ms": 1306.935,
+            "prompt_per_token_ms": 1306.935,
+            "prompt_per_second": 0.7651489936377861,
+            "predicted_n": 24,
+            "predicted_ms": 15568.393,
+            "predicted_per_token_ms": 676.886652173913,
+            "predicted_per_second": 1.477352222544742
+          },
+          "memory_kib": {
+            "VmHWM": 4856604,
+            "VmRSS": 4845336,
+            "RssAnon": 201988,
+            "RssFile": 4643348,
+            "VmSwap": 0,
+            "i915_resident": 232232
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+        },
+        "samples": [
+          {
+            "seconds": 15.94469564300016,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 665.306,
+              "prompt_per_token_ms": 665.306,
+              "prompt_per_second": 1.5030677613008148,
+              "predicted_n": 24,
+              "predicted_ms": 15270.826,
+              "predicted_per_token_ms": 663.9489565217391,
+              "predicted_per_second": 1.506139877436885
+            },
+            "memory_kib": {
+              "VmHWM": 4856604,
+              "VmRSS": 4847888,
+              "RssAnon": 204540,
+              "RssFile": 4643348,
+              "VmSwap": 0,
+              "i915_resident": 232232
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          },
+          {
+            "seconds": 16.041500767998514,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 760.561,
+              "prompt_per_token_ms": 760.561,
+              "prompt_per_second": 1.3148189297110948,
+              "predicted_n": 24,
+              "predicted_ms": 15272.457,
+              "predicted_per_token_ms": 664.0198695652174,
+              "predicted_per_second": 1.5059790314027404
+            },
+            "memory_kib": {
+              "VmHWM": 4856604,
+              "VmRSS": 4848440,
+              "RssAnon": 205092,
+              "RssFile": 4643348,
+              "VmSwap": 0,
+              "i915_resident": 232232
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 192675840,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3680776,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 2018,
+          "hidden_calls": 2018,
+          "hidden_count": 28,
+          "hidden_bytes": 192675840,
+          "hidden_us": 20194642,
+          "hidden_wait_us": 4219529,
+          "hidden_submit_us": 627931,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0,
+          "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+        }
+      },
+      {
+        "mode": "ivy",
+        "q4_rows": 0,
+        "cpu_lead": 0,
+        "percent": 0,
+        "warmup": {
+          "seconds": 14.495590657999855,
+          "timings": {
+            "cache_n": 3594,
+            "prompt_n": 1,
+            "prompt_ms": 611.209,
+            "prompt_per_token_ms": 611.209,
+            "prompt_per_second": 1.6361015626406026,
+            "predicted_n": 24,
+            "predicted_ms": 13875.376,
+            "predicted_per_token_ms": 603.2772173913044,
+            "predicted_per_second": 1.6576127378458068
+          },
+          "memory_kib": {
+            "VmHWM": 4777152,
+            "VmRSS": 4777152,
+            "RssAnon": 188020,
+            "RssFile": 4589132,
+            "VmSwap": 0
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+        },
+        "samples": [
+          {
+            "seconds": 14.35328159799974,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 611.52,
+              "prompt_per_token_ms": 611.52,
+              "prompt_per_second": 1.6352694924123496,
+              "predicted_n": 24,
+              "predicted_ms": 13733.402,
+              "predicted_per_token_ms": 597.1044347826087,
+              "predicted_per_second": 1.6747489078088589
+            },
+            "memory_kib": {
+              "VmHWM": 4779660,
+              "VmRSS": 4779660,
+              "RssAnon": 190528,
+              "RssFile": 4589132,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          },
+          {
+            "seconds": 14.578098707999743,
+            "timings": {
+              "cache_n": 3594,
+              "prompt_n": 1,
+              "prompt_ms": 611.66,
+              "prompt_per_token_ms": 611.66,
+              "prompt_per_second": 1.634895203217474,
+              "predicted_n": 24,
+              "predicted_ms": 13958.535,
+              "predicted_per_token_ms": 606.8928260869565,
+              "predicted_per_second": 1.6477373879135597
+            },
+            "memory_kib": {
+              "VmHWM": 4780216,
+              "VmRSS": 4780216,
+              "RssAnon": 191084,
+              "RssFile": 4589132,
+              "VmSwap": 0
+            },
+            "text": "Certainly! Creating a simple 3D mesh of a cube can be done using various 3D modeling software or even"
+          }
+        ],
+        "native": {
+          "matmuls": 0,
+          "gpu_rows": 0,
+          "cpu_rows": 11252736,
+          "retries": 0,
+          "cache_hits": 73,
+          "cache_bytes": 0,
+          "vectors": 0,
+          "cpu_vectors": 74,
+          "selected_rows": 0,
+          "plan_hits": 12169,
+          "submit_us": 0,
+          "collect_us": 0,
+          "gaps": 0,
+          "steady_gpu": 0,
+          "steady_cpu": 74,
+          "projection_us": 3635584,
+          "lead_us": 0,
+          "lead_calls": 0,
+          "hidden_pairs": 0,
+          "hidden_calls": 0,
+          "hidden_count": 0,
+          "hidden_bytes": 0,
+          "hidden_us": 0,
+          "hidden_wait_us": 0,
+          "hidden_submit_us": 0,
+          "ivy_calls": 74,
+          "q4_calls": 12100,
+          "kv_calls": 2016,
+          "attn_calls": 0,
+          "attn_rows": 0,
+          "kv_bytes": 0,
+          "kv_skipped": 0
+        }
+      }
+    ]
+  }
+}

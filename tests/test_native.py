@@ -35,6 +35,17 @@ class Native(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.client(native="missing.so")
 
+    def test_hidden_gpu_rows(self):
+        self.assertEqual(self.client(native=__file__).env["HELIX_Q4_ROWS"], "0")
+        for rows in (512, 2048):
+            client = self.client(native=__file__, direct_q4=True, q4_rows=rows)
+            self.assertEqual(client.env["HELIX_Q4_ROWS"], str(rows))
+        for rows in (-1, 2049, True, 0.5):
+            with self.assertRaises(ValueError):
+                self.client(native=__file__, direct_q4=True, q4_rows=rows)
+        with self.assertRaises(ValueError):
+            self.client(native=__file__, q4_rows=512)
+
     def test_staggered_submission(self):
         self.assertEqual(self.client(native=__file__).env["HELIX_CPU_LEAD"], "0")
         for value in (10, 75):
@@ -70,7 +81,7 @@ class Native(unittest.TestCase):
                          b"helixcore: readback medians_us 0=0 4096=35\n"
                          b"helixcore: matmuls=3 gpu_rows=8 cpu_rows=20 retries=0 cache_hits=1 "
                          b"cache_bytes=128 vectors=2 cpu_vectors=3 selected_rows=4096 "
-                         b"plan_hits=2 submit_us=67 collect_us=99 gaps=1 ivy_calls=3 attn_calls=1 attn_rows=12 kv_bytes=100 kv_skipped=50 kv_calls=28 steady_gpu=9 steady_cpu=1 projection_us=7444 lead_us=453 lead_calls=2\n"
+                         b"plan_hits=2 submit_us=67 collect_us=99 gaps=1 ivy_calls=3 attn_calls=1 attn_rows=12 kv_bytes=100 kv_skipped=50 kv_calls=28 steady_gpu=9 steady_cpu=1 projection_us=7444 lead_us=453 lead_calls=2 hidden_pairs=2 hidden_calls=3 hidden_count=1 hidden_bytes=163840 hidden_us=444 hidden_submit_us=66 hidden_wait_us=42\n"
                          b"helixcore: matmuls=0 gpu_rows=0 cpu_rows=0 retries=1\n")
         stats = _native_stats(log)
         self.assertEqual(stats["matmuls"], 3)
@@ -85,6 +96,13 @@ class Native(unittest.TestCase):
         self.assertEqual(stats["ivy_calls"], 3)
         self.assertEqual(stats["lead_us"], 453)
         self.assertEqual(stats["lead_calls"], 2)
+        self.assertEqual(stats["hidden_pairs"], 2)
+        self.assertEqual(stats["hidden_calls"], 3)
+        self.assertEqual(stats["hidden_count"], 1)
+        self.assertEqual(stats["hidden_bytes"], 163840)
+        self.assertEqual(stats["hidden_us"], 444)
+        self.assertEqual(stats["hidden_submit_us"], 66)
+        self.assertEqual(stats["hidden_wait_us"], 42)
         self.assertEqual(stats["attn_calls"], 1)
         self.assertEqual(stats["projections_us"], [{"0": 750, "4096": 640}])
         self.assertEqual(stats["readback_us"], [{"0": 0, "4096": 35}])

@@ -5,7 +5,7 @@ bin=$(realpath "$1")
 out=$(realpath "${2:-build/native}")
 export GGML_BACKEND_PATH="$out/libggml-helixcore.so"
 export LD_LIBRARY_PATH="$bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-unset HELIX_CPU_LEAD HELIX_DIRECT_KV HELIX_DIRECT_Q4 HELIX_VECTOR_TEST_ONLY HELIX_ADAPTIVE HELIX_TEST_Q8 HELIX_IVY HELIX_ATTN_PERCENT HELIX_TEST_ATTN
+unset HELIX_TEST_PAIR HELIX_Q4_ROWS HELIX_CPU_LEAD HELIX_DIRECT_KV HELIX_DIRECT_Q4 HELIX_VECTOR_TEST_ONLY HELIX_ADAPTIVE HELIX_TEST_Q8 HELIX_IVY HELIX_ATTN_PERCENT HELIX_TEST_ATTN
 export HELIX_DECODE_PERCENT=8 HELIX_MIN_BATCH=16 HELIX_GPU_PERCENT=12 HELIX_CACHE_MB=128
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
@@ -38,8 +38,17 @@ if grep -qw f16c /proc/cpuinfo && grep -qw avx /proc/cpuinfo; then
     export HELIX_DIRECT_Q4=1 HELIX_DIRECT_KV=1
     run_check
     grep -q 'retries=0 .*plan_hits=2 .*q4_calls=3 kv_calls=3' "$log"
+    export HELIX_Q4_ROWS=512
+    run_check
+    grep -q 'retries=0 .*q4_calls=3 .*hidden_calls=3 hidden_count=1 hidden_bytes=163840 ' "$log"
+    HELIX_TEST_PAIR=1 run_check
+    grep -q 'retries=0 .*q4_calls=6 .*hidden_calls=3 hidden_count=1 hidden_bytes=327680 .*hidden_pairs=3' "$log"
+    HELIX_CACHE_MB=0 run_check
+    grep -q 'retries=0 .*q4_calls=3 .*hidden_calls=0 hidden_count=0 ' "$log"
+    LIBGL_ALWAYS_SOFTWARE=1 run_check
+    grep -q 'retries=1 .*q4_calls=3 .*hidden_calls=0 ' "$log"
 fi
-unset HELIX_CPU_LEAD HELIX_DIRECT_KV HELIX_DIRECT_Q4 HELIX_VECTOR_TEST_ONLY HELIX_ADAPTIVE HELIX_TEST_Q8 HELIX_IVY
+unset HELIX_TEST_PAIR HELIX_Q4_ROWS HELIX_CPU_LEAD HELIX_DIRECT_KV HELIX_DIRECT_Q4 HELIX_VECTOR_TEST_ONLY HELIX_ADAPTIVE HELIX_TEST_Q8 HELIX_IVY
 export LIBGL_ALWAYS_SOFTWARE=1
 run_check
 grep -q 'matmuls=0 .*retries=1 ' "$log"

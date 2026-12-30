@@ -19,3 +19,7 @@ bool gl_vector_collect(struct graphics *, float *out);
 struct ggml_tensor;
 bool gl_attn_submit(struct graphics *, const struct ggml_tensor *, int rows, int *keys);
 bool gl_attn_collect(struct graphics *, float *out, int depth, int rows);
+
+bool gl_q4_submit(struct graphics *, unsigned *texture, const uint8_t *weights, const uint8_t *second,
+                  const float *input, int blocks, int rows);
+bool gl_q4_collect(struct graphics *, float *out, int rows);

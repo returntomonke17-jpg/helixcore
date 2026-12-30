@@ -83,7 +83,7 @@ static void vector_test(ggml_backend_t backend) {
     enum { K = 512, M = 32768 };
     bool q8 = getenv("HELIX_TEST_Q8") != NULL;
     bool q4 = getenv("HELIX_DIRECT_Q4") && !strcmp(getenv("HELIX_DIRECT_Q4"), "1");
-    struct ggml_context *ctx = ggml_init((struct ggml_init_params){.mem_size = 20 * 1024 * 1024});
+    struct ggml_context *ctx = ggml_init((struct ggml_init_params){.mem_size = 26 * 1024 * 1024});
     struct ggml_tensor *w = ggml_new_tensor_2d(ctx,
                                                q4   ? GGML_TYPE_Q4_K
                                                : q8 ? GGML_TYPE_Q8_0
@@ -119,6 +119,18 @@ static void vector_test(ggml_backend_t backend) {
             memcpy(block + 208, &half, sizeof(half));
         }
     }
+    struct ggml_tensor *second = NULL, *z = NULL;
+    if (q4 && getenv("HELIX_TEST_PAIR")) {
+        second = ggml_dup_tensor(ctx, w);
+        second->buffer = ggml_backend_buft_alloc_buffer(ggml_backend_cpu_buffer_type(), ggml_nbytes(w));
+        CHECK(second->buffer);
+        ggml_backend_buffer_set_usage(second->buffer, GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
+        second->data = ggml_backend_buffer_get_base(second->buffer);
+        for (int r = 0; r < M; r++)
+            memcpy((char *)second->data + r * w->nb[1], (char *)w->data + (M - 1 - r) * w->nb[1], w->nb[1]);
+        z = ggml_mul_mat(ctx, second, x);
+        ggml_build_forward_expand(graph, z);
+    }
     float other_input[K], other_output[M];
     void *orig_x = x->data, *orig_y = y->data;
     for (int pass = 0; pass < 3; pass++) {
@@ -137,21 +149,39 @@ static void vector_test(ggml_backend_t backend) {
         float host[M];
         memcpy(host, y->data, sizeof(host));
         memset(y->data, 0, sizeof(host));
+        if (z)
+            memset(z->data, 0, sizeof(host));
         CHECK(ggml_backend_graph_compute(backend, graph) == GGML_STATUS_SUCCESS);
+        int different = 0;
+        float max_error = 0;
         double err = 0, norm = 0;
         for (int i = 0; i < M; i++) {
             ggml_get_type_traits(w->type)->to_float((char *)w->data + i * w->nb[1], row, K);
             double ref = 0;
             for (int j = 0; j < K; j++)
                 ref += (double)row[j] * input[j];
+            if (z) {
+                float reversed = ((float *)z->data)[M - 1 - i];
+                CHECK(fabsf(reversed - host[i]) < 0.0001f);
+                float diff = fabsf(reversed - ((float *)y->data)[i]);
+                CHECK(diff < 0.0001f);
+                if (diff > 0)
+                    different++;
+                if (diff > max_error)
+                    max_error = diff;
+            }
             double delta = ((float *)y->data)[i] - ref;
             CHECK(fabsf(((float *)y->data)[i] - host[i]) < 0.0001f);
             err += delta * delta;
             norm += ref * ref;
         }
+        if (z)
+            fprintf(stderr, "Q4_K paired rows: different=%d max_abs_error=%g\n", different, max_error);
         CHECK(sqrt(err / norm) < 0.02);
     }
     ggml_backend_free(cpu);
+    if (second)
+        ggml_backend_buffer_free(second->buffer);
     ggml_backend_buffer_free(w->buffer);
     ggml_free(ctx);
 }

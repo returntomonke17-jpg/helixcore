@@ -17,6 +17,8 @@ struct graphics {
     int width[6], height[6];
     GLuint vector_program, reduce_program, vector_tex[5], vector_fb[2];
     GLuint readback;
+    GLuint q4_program, q4_fb, q4_out, q4_pbo;
+    int q4_rows;
     GLuint attn[3], atlas[7], attention_fb;
     int aw[7], ah[7];
     int depth, groups, partial_width;
@@ -470,4 +472,132 @@ bool gl_attn_submit(struct graphics *g, const struct ggml_tensor *t, int rows, i
 bool gl_attn_collect(struct graphics *g, float *out, int depth, int rows) {
     glReadPixels(0, 0, depth / 4, rows, GL_RGBA, GL_FLOAT, out);
     return !glGetError();
+}
+
+// One fragment per row. Match dot4's four lanes, keeping scale and
+// minimum contributions separate until the final horizontal sums.
+static const char q4_shader[] =
+    "#version 330 core\n"
+    "#ifdef GL_ARB_gpu_shader5\n"
+    "#extension GL_ARB_gpu_shader5 : enable\n"
+    "#define ORDERED precise\n"
+    "#else\n#define ORDERED\n#endif\n"
+    "uniform usampler2D weights; uniform sampler2D inputs; ORDERED out float result;"
+    "vec4 bytes4(uint q){return vec4((uvec4(q)>>uvec4(0,8,16,24))&255u);}"
+    "float reduce4(vec4 a){ORDERED float v=(a.x+a.z)+(a.y+a.w);return v;}"
+    "void main(){int x=int(gl_FragCoord.x); ORDERED vec4 sums=vec4(0), offsets=vec4(0);"
+    " for(int b=0;b<textureSize(inputs,0).y;b++){"
+    "  uvec4 meta=texelFetch(weights,ivec2(x,b*10+8),0);"
+    "  ORDERED vec2 d=uintBitsToFloat(texelFetch(weights,ivec2(x,b*10+9),0).xy)"
+    "         *texelFetch(inputs,ivec2(66,b),0).x;"
+    "  vec4 a=bytes4(meta.z)*texelFetch(inputs,ivec2(64,b),0);"
+    "  vec4 c=bytes4(meta.w)*texelFetch(inputs,ivec2(65,b),0);"
+    "  offsets+=vec4(a.x+a.y,a.z+a.w,c.x+c.y,c.z+c.w)*d.y;"
+    "  vec4 total=vec4(0);"
+    "  for(int g=0;g<4;g++){vec4 lo=vec4(0),hi=vec4(0);"
+    "   for(int h=0;h<2;h++){"
+    "    uvec4 q=texelFetch(weights,ivec2(x,b*10+g*2+h),0);"
+    "    for(int j=0;j<4;j++){int i=16*g+4*h+j;"
+    "     lo[j]+=dot(bytes4(q[j]&0x0f0f0f0fu),texelFetch(inputs,ivec2(i,b),0));"
+    "     hi[j]+=dot(bytes4((q[j]>>4)&0x0f0f0f0fu),texelFetch(inputs,ivec2(i+8,b),0));"
+    "    }"
+    "   }"
+    "   uint s=meta[g/2]>>((g%2)*16);"
+    "   total+=lo*float(s&63u)+hi*float((s>>8)&63u);"
+    "  } sums+=total*d.x;"
+    " } result=reduce4(sums)-reduce4(offsets);}";
+
+// Transpose packed code lanes once, expanding only the scale metadata.
+static bool q4_upload(const uint8_t *w, const uint8_t *second, int blocks, int rows) {
+    size_t count = (size_t)blocks * rows;
+    uint8_t *buf = calloc(count, 160);
+    if (!buf)
+        return false;
+    for (int r = 0; r < rows; r++)
+        for (int b = 0; b < blocks; b++, w += 144) {
+            if (second && r == rows / 2 && !b)
+                w = second;
+            uint8_t *p = buf + (b * 10 * rows + r) * 16;
+            for (int j = 0; j < 8; j++)
+                memcpy(p + j * rows * 16, w + 16 + j * 16, 16);
+            p += 8 * rows * 16;
+            const uint8_t *m = w + 4;
+            for (int i = 0; i < 4; i++) {
+                p[i] = m[i] & 63;
+                p[i + 4] = (m[i + 8] & 15) | ((m[i] >> 6) << 4);
+                p[i + 8] = m[i + 4] & 63;
+                p[i + 12] = (m[i + 8] >> 4) | ((m[i + 4] >> 6) << 4);
+            }
+            ggml_fp16_t half[2];
+            memcpy(half, w, 4);
+            float factors[] = {ggml_fp16_to_fp32(half[0]), ggml_fp16_to_fp32(half[1])};
+            memcpy(p + rows * 16, factors, 8);
+        }
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32UI, rows, blocks * 10, 0, GL_RGBA_INTEGER, GL_UNSIGNED_INT, buf);
+    free(buf);
+    return !glGetError();
+}
+
+bool gl_q4_submit(struct graphics *g, unsigned *tex, const uint8_t *w, const uint8_t *second,
+                  const float *input, int blocks, int rows) {
+    if (!bind_gl(g))
+        return false;
+    if (!g->q4_program) {
+        g->q4_program = make_program(q4_shader);
+        if (!g->q4_program)
+            return false;
+        glUseProgram(g->q4_program);
+        glUniform1i(glGetUniformLocation(g->q4_program, "weights"), 0);
+        glUniform1i(glGetUniformLocation(g->q4_program, "inputs"), 1);
+        glGenFramebuffers(1, &g->q4_fb);
+        glGenTextures(1, &g->q4_out);
+        glGenBuffers(1, &g->q4_pbo);
+    }
+    glUseProgram(g->q4_program);
+    glActiveTexture(GL_TEXTURE0);
+    if (!*tex) {
+        glGenTextures(1, tex);
+        glBindTexture(GL_TEXTURE_2D, *tex);
+        if (!q4_upload(w, second, blocks, rows))
+            return false;
+    } else
+        glBindTexture(GL_TEXTURE_2D, *tex);
+    texture(g, 1, 67, blocks, input);
+    glBindFramebuffer(GL_FRAMEBUFFER, g->q4_fb);
+    if (g->q4_rows != rows) {
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, g->q4_out);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, rows, 1, 0, GL_RED, GL_FLOAT, NULL);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g->q4_out, 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+            return false;
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, g->q4_pbo);
+        glBufferData(GL_PIXEL_PACK_BUFFER, rows * sizeof(float), NULL, GL_STREAM_READ);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        g->q4_rows = rows;
+    }
+    glViewport(0, 0, rows, 1);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, g->q4_pbo);
+    glReadPixels(0, 0, rows, 1, GL_RED, GL_FLOAT, NULL);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glFlush();
+    return !glGetError();
+}
+
+bool gl_q4_collect(struct graphics *g, float *out, int rows) {
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, g->q4_pbo);
+    const float *p = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, rows * sizeof(float), GL_MAP_READ_BIT);
+    if (p)
+        memcpy(out, p, rows * sizeof(float));
+    bool ok = p && glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    if (!ok || glGetError())
+        return false;
+    for (int r = 0; r < rows; r++)
+        if (!isfinite(out[r]))
+            return false;
+    return true;
 }

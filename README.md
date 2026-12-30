@@ -1,4 +1,4 @@
-# HelixCore 0.14
+# HelixCore 0.15
 
 **Local AI inference for older laptops with integrated graphics.**
 
@@ -27,7 +27,15 @@ multiplications between the CPU and the iGPU. We've tested text generation,
 embeddings and a vision-language request on the HD 4000. Single-token decoding
 uses the CPU by default. The plugin requires llama.cpp b13815.
 
-**CPU and GPU overlap.** The native backend can score part of the CPU
+**Q4_K hidden layers on the HD 4000.** The GPU can now score part of
+the large gate and up matrices during token generation. HelixCore
+batches adjacent projections that share an input. With 1,024 GPU rows
+per matrix, Qwen2.5-7B reached 1.767 and 1.653 tokens/s at 2,086 and
+3,594 cached tokens. Optimized CPU reached 1.805 and 1.669. Hidden
+offload is experimental and disabled by default. See [the benchmarks](benchmarks/hidden.md)
+and [how to run it](native/README.md#experimental-q4_k-hidden-layers-on-opengl).
+
+**CPU and GPU overlap in 0.14.** The native backend can score part of the CPU
 rows before submitting the GPU work. With Qwen2.5-7B on the T431s,
 `--ivy --decode-percent 8 --cpu-lead 20` matched CPU throughput within
 0.1% at 2,086 cached tokens and trailed by 1.6% at 3,594. CPU decoding

@@ -1,6 +1,9 @@
+#define _POSIX_C_SOURCE 200809L
+#include <time.h>
 // HelixCore ggml ACCEL plugin for llama.cpp b13815. All ggml buffers remain on host.
 #include "ggml-backend-impl.h"
 #include "graphics.h"
+#include "schedule.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +28,10 @@ struct hc {
     unsigned long long hits, vectors;
     const void *output_addr;
     int output_k, output_rows;
+    bool q8;
+    size_t output_bytes;
+    struct schedule plan;
+    unsigned long long cpu_vectors;
     struct graphics *gl;
     ggml_backend_t cpu;
     ggml_backend_set_n_threads_t threads;
@@ -52,25 +59,28 @@ static int decode_rows(const struct ggml_tensor *t) {
         return 0;
     const struct ggml_tensor *w = t->src[0];
     int64_t k = w->ne[0], m = w->ne[1];
+    bool q8 = w->type == GGML_TYPE_Q8_0;
     if ((strcmp(w->name, "output.weight") && strcmp(w->name, "token_embd.weight")) ||
-        w->type != GGML_TYPE_Q6_K || k < 256 || k > 8192 || k % 256 || m < 16384 || m > 1048576 ||
-        !w->buffer || w->buffer->usage != GGML_BACKEND_BUFFER_USAGE_WEIGHTS ||
-        w->nb[1] != (size_t)(k / 256) * 210)
+        (!q8 && w->type != GGML_TYPE_Q6_K) || k < 256 || k > 8192 || k % (q8 ? 64 : 256) || m < 16384 ||
+        m > 1048576 || !w->buffer || w->buffer->usage != GGML_BACKEND_BUFFER_USAGE_WEIGHTS ||
+        w->nb[1] != (size_t)(q8 ? k / 32 * 34 : k / 256 * 210))
         return 0;
     int rows = m * percent / 100;
     if (rows < 1024)
         rows = 1024;
-    // 1 byte/code plus a float scale per 16 values. Keep within 16K texture height.
+    // Keep the main texture height within 16K texels.
     int budget = setting("HELIX_CACHE_MB", 128, 512);
     const char *cache = getenv("HELIX_CACHE_MB");
     if (cache && !strcmp(cache, "0"))
         return 0;
     int groups = rows / 1024;
-    if (groups > 65536 / k)
-        groups = 65536 / k;
+    int max_groups = (q8 ? 65536 : 262144) / k;
+    if (groups > max_groups)
+        groups = max_groups;
     // Keep half of the backend cache available for prompt processing.
-    if (groups > budget * 512 / (k * 5 / 4))
-        groups = budget * 512 / (k * 5 / 4);
+    int stride = q8 ? k / 32 * 34 : k;
+    if (groups > budget * 512 / stride)
+        groups = budget * 512 / stride;
     return groups * 1024;
 }
 
@@ -147,8 +157,7 @@ static struct saved_weight *lookup(struct hc *h, const struct ggml_tensor *w, in
     }
     size_t size = bytes + sizeof(float) * rows * w->ne[0];
     size_t allowance = setting("HELIX_DECODE_PERCENT", 0, 50) ? h->limit / 2 : h->limit;
-    size_t vector_bytes = (size_t)h->output_rows * h->output_k * 5 / 4;
-    if (h->count == 512 || h->used - vector_bytes + size > allowance)
+    if (h->count == 512 || h->used - h->output_bytes + size > allowance)
         return NULL;
     void *copy = malloc(bytes);
     if (!copy)
@@ -160,20 +169,40 @@ static struct saved_weight *lookup(struct hc *h, const struct ggml_tensor *w, in
     return e;
 }
 
-// Expand the signed six-bit codes once, without changing their precision.
+// Pack 16 six-bit codes and their exact float scale into one RGBA32UI texel.
 // Adjacent shader lanes read consecutive vocabulary entries at each dot offset.
 static bool pack_output(struct hc *h, const struct ggml_tensor *w, int rows) {
     int k = w->ne[0];
     size_t size = (size_t)rows * k;
-    if (h->used + size * 5 / 4 > h->limit)
-        return false;
-    signed char *codes = malloc(size);
-    float *scales = malloc(size / 16 * sizeof(float));
-    if (!codes || !scales) {
+    if (w->type == GGML_TYPE_Q8_0) {
+        // Transpose whole four-code lanes and keep the original half scales.
+        size_t bytes = size + size / 16;
+        if (h->used + bytes > h->limit)
+            return false;
+        uint32_t *codes = malloc(bytes);
+        if (!codes)
+            return false;
+        uint16_t *scales = (uint16_t *)(codes + size / 4);
+        for (int r = 0; r < rows; r++) {
+            const uint8_t *src = (const uint8_t *)w->data + r * w->nb[1];
+            int lane = r % 1024, base = (r / 1024) * k;
+            for (int b = 0; b < k; b += 32, src += 34) {
+                memcpy(scales + (base + b) / 32 * 1024 + lane, src, 2);
+                for (int j = 0; j < 8; j++)
+                    memcpy(codes + ((base + b) / 4 + j) * 1024 + lane, src + 2 + j * 4, 4);
+            }
+        }
+        bool ok = gl_vector_init(h->gl, k, rows, codes, scales);
         free(codes);
-        free(scales);
-        return false;
+        if (ok)
+            h->output_bytes = bytes;
+        return ok;
     }
+    if (h->used + size > h->limit)
+        return false;
+    uint32_t *packed = calloc(size / sizeof(uint32_t), sizeof(uint32_t));
+    if (!packed)
+        return false;
     for (int r = 0; r < rows; r++) {
         const unsigned char *p = (const unsigned char *)w->data + r * w->nb[1];
         const int lane = r % 1024, base = (r / 1024) * k;
@@ -181,41 +210,66 @@ static bool pack_output(struct hc *h, const struct ggml_tensor *w, int rows) {
             ggml_fp16_t half;
             memcpy(&half, p + 208, 2);
             float d = ggml_fp16_to_fp32(half);
-            for (int i = 0; i < 16; i++)
-                scales[((base + block) / 16 + i) * 1024 + lane] = d * (int8_t)p[192 + i];
             for (int i = 0; i < 256; i++) {
                 int group = i % 128 / 32, col = i % 32;
                 int lo = p[(i / 128) * 64 + (group % 2) * 32 + col];
                 int hi = p[128 + (i / 128) * 32 + col];
                 int q = ((lo >> (4 * (group / 2))) & 15) | (((hi >> (group * 2)) & 3) << 4);
-                codes[(((base + block + i) / 4) * 1024 + lane) * 4 + i % 4] = (signed char)(q - 32);
+                uint32_t *texel = packed + (((base + block + i) / 16) * 1024 + lane) * 4;
+                int j = i % 16;
+                if (j < 12)
+                    texel[j / 4] |= (uint32_t)q << (6 * (j % 4));
+                else {
+                    // The three unused top bytes store the fourth vector.
+                    uint32_t extra = (uint32_t)q << (6 * (j - 12));
+                    for (int c = 0; c < 3; c++)
+                        texel[c] |= ((extra >> (8 * c)) & 255u) << 24;
+                }
+                if (!j) {
+                    float scale = d * (int8_t)p[192 + i / 16];
+                    memcpy(texel + 3, &scale, 4);
+                }
             }
         }
     }
-    bool ok = gl_vector_init(h->gl, k, rows, codes, scales);
-    free(codes);
-    free(scales);
-    if (ok) {
-        h->used += size * 5 / 4;
-        h->output_addr = w->data;
-        h->output_k = k;
-        h->output_rows = rows;
-    }
+    bool ok = gl_vector_init(h->gl, k, rows, packed, NULL);
+    free(packed);
+    if (ok)
+        h->output_bytes = size;
     return ok;
 }
 
-// Mirror ggml's signed Q8_K activation grid before combining GPU and CPU
+// Mirror ggml's Q8_K or Q8_0 activation grid before combining GPU and CPU
 // logits. This avoids giving one part of the vocabulary different inputs.
-static void round_input(float *dst, const float *src, int k) {
-    for (int i = 0; i < k; i += 256) {
+static void round_input(float *dst, const float *src, int k, bool q8) {
+    int block = q8 ? 32 : 256;
+    for (int i = 0; i < k; i += block) {
         float peak = 0;
-        for (int j = i; j < i + 256; j++)
+        for (int j = i; j < i + block; j++)
             if (fabsf(src[j]) > fabsf(peak))
                 peak = src[j];
+        if (q8)
+            peak = -fabsf(peak);
         float inv = peak ? -127.f / peak : 1.f;
-        float scale = 1.f / inv;
-        for (int j = i; j < i + 256; j++)
+        float scale = q8 ? ggml_fp16_to_fp32(ggml_fp32_to_fp16(-peak / 127.f)) : 1.f / inv;
+        for (int j = i; j < i + block; j++)
             dst[j] = nearbyintf(src[j] * inv) * scale;
+    }
+}
+
+static uint64_t now_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
+}
+
+static void record_projection(struct schedule *plan, uint64_t start) {
+    schedule_record(plan, now_ns() - start);
+    if (plan->held == 96) {
+        fprintf(stderr, "helixcore: projection selected=%d medians_us", plan->rows[plan->best]);
+        for (int i = 0; i < plan->count; i++)
+            fprintf(stderr, " %d=%llu", plan->rows[i], (unsigned long long)(median3(plan->times[i]) / 1000));
+        fprintf(stderr, "\n");
     }
 }
 
@@ -228,13 +282,34 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
     if (!h->output_addr) {
         if (!pack_output(h, w, rows))
             return false;
-    } else if (h->output_addr != w->data || h->output_k != w->ne[0] || h->output_rows != rows) {
+        h->used += h->output_bytes;
+        h->output_addr = w->data;
+        h->output_k = w->ne[0];
+        h->output_rows = rows;
+        h->q8 = w->type == GGML_TYPE_Q8_0;
+        if (setting("HELIX_ADAPTIVE", 0, 1))
+            schedule_init(&h->plan, rows);
+    } else if (h->output_addr != w->data || h->output_k != w->ne[0] || h->output_rows != rows ||
+               h->q8 != (w->type == GGML_TYPE_Q8_0)) {
         return false;
     } else
         h->hits++;
+    struct schedule *plan = &h->plan;
+    bool tuning = plan->count && h->vectors;
+    if (tuning)
+        rows = plan->rows[plan->next];
+    uint64_t start = tuning ? now_ns() : 0;
+    if (!rows) {
+        if (cpu_part(h, t, 0, t->data) != GGML_STATUS_SUCCESS)
+            return false;
+        record_projection(plan, start);
+        h->cpu_vectors++;
+        h->cpu_rows += w->ne[1];
+        return true;
+    }
     float rounded[8192];
-    round_input(rounded, x->data, h->output_k);
-    if (!gl_vector_submit(h->gl, rounded))
+    round_input(rounded, x->data, h->output_k, h->q8);
+    if (!gl_vector_submit(h->gl, rounded, rows))
         return false;
     float *out = t->data;
     if (cpu_part(h, t, rows, out + rows) != GGML_STATUS_SUCCESS || !gl_vector_collect(h->gl, out))
@@ -242,6 +317,8 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
     for (int i = 0; i < rows; i++)
         if (!isfinite(out[i]))
             return false;
+    if (tuning)
+        record_projection(plan, start);
     if (!h->vectors)
         fprintf(stderr, "helixcore: vector k=%d rows=%lld gpu=%d\n", h->output_k, (long long)w->ne[1], rows);
     h->calls++;
@@ -337,8 +414,9 @@ static void destroy(ggml_backend_t backend) {
     struct hc *h = backend->context;
     fprintf(stderr,
             "helixcore: matmuls=%llu gpu_rows=%llu cpu_rows=%llu retries=%llu cache_hits=%llu "
-            "cache_bytes=%zu vectors=%llu\n",
-            h->calls, h->gpu_rows, h->cpu_rows, h->retries, h->hits, h->used, h->vectors);
+            "cache_bytes=%zu vectors=%llu cpu_vectors=%llu selected_rows=%d\n",
+            h->calls, h->gpu_rows, h->cpu_rows, h->retries, h->hits, h->used, h->vectors, h->cpu_vectors,
+            h->plan.count ? h->plan.rows[h->plan.best] : h->output_rows);
     for (int i = 0; i < h->count; i++)
         free(h->cache[i].snapshot);
     if (h->scratch)

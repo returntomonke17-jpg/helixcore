@@ -1,3 +1,4 @@
+#include "schedule.h"
 // Test the dynamic plugin through ggml itself, independently of llama-server.
 #include "ggml-backend.h"
 #include <math.h>
@@ -80,8 +81,9 @@ static void test(ggml_backend_t backend, enum ggml_type type, int n) {
 // Compare its rows against decoded Q6_K, not the unquantized source weights.
 static void vector_test(ggml_backend_t backend) {
     enum { K = 512, M = 32768 };
+    bool q8 = getenv("HELIX_TEST_Q8") != NULL;
     struct ggml_context *ctx = ggml_init((struct ggml_init_params){.mem_size = 20 * 1024 * 1024});
-    struct ggml_tensor *w = ggml_new_tensor_2d(ctx, GGML_TYPE_Q6_K, K, M);
+    struct ggml_tensor *w = ggml_new_tensor_2d(ctx, q8 ? GGML_TYPE_Q8_0 : GGML_TYPE_Q6_K, K, M);
     ggml_set_name(w, "output.weight");
     struct ggml_tensor *x = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, K, 1);
     struct ggml_tensor *y = ggml_mul_mat(ctx, w, x);
@@ -129,6 +131,15 @@ static void vector_test(ggml_backend_t backend) {
 }
 
 int main(int argc, char **argv) {
+    struct schedule plan = {0};
+    schedule_init(&plan, 8192);
+    CHECK(plan.count == 4);
+    for (int i = 0; i < 12; i++)
+        schedule_record(&plan, i == 2 ? 1000 : plan.next == 2 ? 8 : 10);
+    CHECK(plan.rows[plan.next] == 6144);
+    for (int i = 0; i < 96 + 12; i++)
+        schedule_record(&plan, plan.next ? 11 : 10);
+    CHECK(plan.rows[plan.next] == 0 && plan.held == 96);
     CHECK(argc == 2);
     ggml_backend_load_all_from_path(argv[1]);
     ggml_backend_dev_t dev = ggml_backend_dev_by_name("HelixCore");

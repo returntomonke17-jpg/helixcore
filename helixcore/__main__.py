@@ -32,7 +32,9 @@ def main():
         chat.add_argument("--native", help="Trusted HelixCore ggml shared library")
         chat.add_argument("--gpu-percent", type=int, default=12)
         chat.add_argument("--decode-percent", type=int, default=0,
-                          help="GPU percentage for static Q6_K vocabulary projection (0 disables)")
+                          help="GPU percentage for static Q6_K or Q8_0 vocabulary projection (0 disables)")
+        chat.add_argument("--adaptive", action="store_true",
+                          help="Time CPU and hybrid projections up to --decode-percent")
         chat.add_argument("--min-batch", type=int, default=128)
         if name == "serve":
             chat.add_argument("--threads", type=int, default=2)

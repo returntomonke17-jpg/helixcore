@@ -1,4 +1,4 @@
-# HelixCore 0.6
+# HelixCore 0.7
 
 **Local AI inference for older laptops with integrated graphics.**
 
@@ -27,11 +27,12 @@ multiplications between the CPU and the iGPU. We've tested text generation,
 embeddings and a vision-language request on the HD 4000. Single-token decoding
 uses the CPU by default. The plugin requires llama.cpp b13815.
 
-[Experimental GPU token generation](benchmarks/decode.md) splits Q6_K
-vocabulary scoring with `--decode-percent 8`. On Qwen2.5-1.5B-Instruct
-Q4_K_M the T431s generated 7.60 tokens/s with that setting versus 7.73 on
-CPU alone, using about 97 MiB more peak resident memory. All tested shares
-produced the same 32-token reply for the benchmark prompt.
+[Adaptive GPU token generation](benchmarks/adaptive.md) times CPU and
+hybrid Q6_K or Q8_0 vocabulary scoring with `--decode-percent 12 --adaptive`.
+On Qwen2.5-1.5B-Instruct Q4_K_M the T431s averaged 7.99 tokens/s
+versus about 7.81 CPU-only in llama-bench. With llama-server, median chat
+decoding was 7.57 versus 7.71 tokens/s. Packing cuts Q6_K GPU cache size
+by 20% at the same split compared with [0.6](benchmarks/decode.md).
 
 ## First run on a ThinkPad T431s
 

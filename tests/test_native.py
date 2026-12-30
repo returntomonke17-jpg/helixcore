@@ -14,7 +14,10 @@ class Native(unittest.TestCase):
 
     def test_flags(self):
         before = os.environ.get("GGML_BACKEND_PATH")
-        server = self.client(native=__file__, min_batch=16, gpu_percent=20, decode_percent=8)
+        server = self.client(native=__file__, min_batch=16, gpu_percent=20, decode_percent=8, adaptive=True)
+        self.assertEqual(server.env["HELIX_ADAPTIVE"], "1")
+        with self.assertRaises(ValueError):
+            self.client(native=__file__, adaptive=True)
         self.assertEqual(server.env["HELIX_MIN_BATCH"], "16")
         self.assertEqual(server.env["HELIX_GPU_PERCENT"], "20")
         self.assertEqual(server.env["HELIX_DECODE_PERCENT"], "8")
@@ -34,7 +37,7 @@ class Native(unittest.TestCase):
 
     def test_statistics(self):
         log = io.BytesIO(b"other messages\nhelixcore: renderer=Intel\n"
-                         b"helixcore: matmuls=3 gpu_rows=8 cpu_rows=20 retries=0 cache_hits=1 cache_bytes=128 vectors=2\n"
+                         b"helixcore: matmuls=3 gpu_rows=8 cpu_rows=20 retries=0 cache_hits=1 cache_bytes=128 vectors=2 cpu_vectors=3 selected_rows=4096\n"
                          b"helixcore: matmuls=0 gpu_rows=0 cpu_rows=0 retries=1\n")
         stats = _native_stats(log)
         self.assertEqual(stats["matmuls"], 3)
@@ -42,6 +45,8 @@ class Native(unittest.TestCase):
         self.assertEqual(stats["retries"], 1)
         self.assertEqual(stats["cache_hits"], 1)
         self.assertEqual(stats["vectors"], 2)
+        self.assertEqual(stats["cpu_vectors"], 3)
+        self.assertEqual(stats["selected_rows"], 4096)
 
     @patch("helixcore.chat.subprocess.call", side_effect=[-11, 0])
     def test_restart_without_plugin(self, run):

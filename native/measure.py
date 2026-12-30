@@ -40,7 +40,7 @@ def sample(pid):
 
 def measure(args):
     client = ChatServer(args.model, server=args.server, native=args.native, threads=args.threads,
-                        port=args.port, context=2048, decode_percent=args.percent)
+                        port=args.port, context=2048, decode_percent=args.percent, adaptive=args.adaptive)
     if not args.native:
         client.env.pop("GGML_BACKEND_PATH", None)
     times, peaks, replies = [], {}, []
@@ -80,12 +80,15 @@ def measure(args):
             stop.set()
             pool.shutdown()
             worker.result()
-    if args.percent and (client.stats.get("vectors", 0) < args.repeats * (args.tokens - 1)
-                         or client.stats.get("retries")):
+    gpu = client.stats.get("vectors", 0)
+    total = gpu + client.stats.get("cpu_vectors", 0)
+    if args.percent and (not gpu or total < args.repeats * (args.tokens - 1)
+                         or client.stats.get("retries") or (args.adaptive and total == gpu)):
         raise RuntimeError(f"Insufficient GPU work or CPU retry: {client.stats}")
     if "VmHWM" not in peaks:
         raise RuntimeError("No process memory samples")
-    return dict(model=Path(args.model).name, percent=args.percent, threads=args.threads, tokens=args.tokens,
+    return dict(model=Path(args.model).name, percent=args.percent, adaptive=args.adaptive,
+                threads=args.threads, tokens=args.tokens,
                 samples=times, median_ts=statistics.median(t["decode_ts"] for t in times),
                 cold_seconds=cold_s, peaks_kib=peaks, final_kib=steady, native=client.stats,
                 first_reply=replies[0], consistent=len(set(replies)) == 1)
@@ -97,6 +100,7 @@ if __name__ == "__main__":
     p.add_argument("--server", default=".venv/chat/bin/llama-server")
     p.add_argument("--native")
     p.add_argument("--percent", type=int, default=0)
+    p.add_argument("--adaptive", action="store_true")
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--tokens", type=int, default=32)
     p.add_argument("--repeats", type=int, default=3)

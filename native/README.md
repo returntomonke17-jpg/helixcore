@@ -60,7 +60,8 @@ and any tool probes. `helixcore chat-bench` also reports these statistics.
 | Launcher flag | Environment for direct llama.cpp | Default | Meaning |
 |---|---|---:|---|
 | `--gpu-percent` | `HELIX_GPU_PERCENT` | 12 | Requested fraction of output channels, 1–95%, aligned to four and capped by staging space |
-| `--decode-percent` | `HELIX_DECODE_PERCENT` | 0 | Requested percentage of Q6_K vocabulary rows on the GPU, 0–50% |
+| `--decode-percent` | `HELIX_DECODE_PERCENT` | 0 | Requested percentage of Q6_K or Q8_0 vocabulary rows on the GPU, 0–50% |
+| `--adaptive` | `HELIX_ADAPTIVE` | 0 | Probe CPU and hybrid splits up to the requested decode share (1 enables) |
 | `--min-batch` | `HELIX_MIN_BATCH` | 128 | Minimum prompt token columns per multiplication, 1–2048 |
 | Inherited | `HELIX_CACHE_MB` | 128 | MiB budget per backend for weight snapshots and texture payloads, 0–512 |
 
@@ -77,29 +78,45 @@ prompt threshold at 128 and use a separate decode share.
 
 ```sh
 helixcore serve .venv/chat/qwen15.gguf --server "$BIN/llama-server" \
-  --threads 4 --context 2048 --native "$PLUGIN" --decode-percent 8
+  --threads 4 --context 2048 --native "$PLUGIN" --decode-percent 12 --adaptive
 ```
 
 Look for `helixcore: vector` with the actual GPU row count. The exit
 counter `vectors` counts successful single-column operations, including
 warmup and final prompt projections. It is a subset of `matmuls`.
-See the [speed and memory comparison](../benchmarks/decode.md).
+The `cpu_vectors` counter tracks scheduled CPU-only projections separately
+from retries. The `selected_rows` counter gives the last winning GPU row count
+(zero before the first decision or when CPU wins). See the
+[adaptive measurements](../benchmarks/adaptive.md).
+
+The first projection warms up the shaders and cache at the requested share.
+With adaptive mode enabled, HelixCore times CPU-only and half, three quarters
+and all of the allocated GPU rows, rounded to distinct groups of 1,024.
+It interleaves three samples of each and uses the lowest median projection
+time for the next 96 projections. Then it probes again. Each log line
+containing `medians_us` maps GPU rows to microseconds. The timer covers CPU
+work and GPU submission, readback and validation. It excludes one-time
+packing, graph scheduling outside the plugin and other layers. A faster
+projection may still leave the overall request slower. Turning off adaptive
+mode keeps the requested split fixed.
 
 The GPU scores a prefix of the vocabulary while the CPU scores the remaining
-tokens. HelixCore expands Q6_K weights once into signed integer codes and
-scales. It rounds each activation block to the ggml Q8_K grid, computes
+tokens. HelixCore packs 16 six-bit codes and one FP32
+scale into a 16-byte integer texel, down from 20 bytes in 0.6. Q8_0 keeps four signed codes per texel and the original half scales.
+It rounds each activation block to the corresponding ggml grid, computes
 64-element partial dot products in OpenGL, then reduces them to logits.
 Small floating-point differences can still affect sampling.
 
-This path requires immutable Q6_K `output.weight` or `token_embd.weight`,
+This path requires immutable Q6_K or Q8_0 `output.weight` or `token_embd.weight`,
 16,384–1,048,576 vocabulary rows and a hidden size of 256–8,192 divisible
-by 256. Check the output tensor type even for a Q4_K_M file. Use one model
+by 256 for Q6_K or by 64 for Q8_0. Check the output tensor type even for a Q4_K_M file. Use one model
 per backend lifetime and restart before changing weights. The packed cache
 uses the weight address and shape and cannot detect in-place edits.
 The GPU share rounds down to groups of 1,024 rows with a minimum of one
 group, subject to texture limits and half the cache budget. A zero cache
 budget disables this path. The remaining half is reserved for prompt weights
-when decoding is enabled. Other output types stay on CPU at default thresholds.
+when decoding is enabled. The entire requested capacity stays cached even
+when a smaller split wins. Other output types stay on CPU at default thresholds.
 
 ## Model coverage
 

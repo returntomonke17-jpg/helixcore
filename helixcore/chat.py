@@ -19,7 +19,8 @@ class ChatServer:
     """One GGUF, one local inference slot. Only loopback connections are accepted."""
 
     def __init__(self, model, *, server="llama-server", threads=2, port=1234, context=4096,
-                 native=None, gpu_percent=12, min_batch=128, decode_percent=0, embeddings=False, mmproj=None):
+                 native=None, gpu_percent=12, min_batch=128, decode_percent=0, adaptive=False,
+                 embeddings=False, mmproj=None):
         binary = shutil.which(str(server))
         if not binary or not Path(model).is_file():
             raise ValueError("provide an executable llama-server and a local GGUF model")
@@ -46,6 +47,8 @@ class ChatServer:
         self.env = os.environ.copy()
         if not 0 <= decode_percent <= 50 or (decode_percent and not native):
             raise ValueError("decode percentage must be 0..50 and requires a native plugin")
+        if adaptive and not decode_percent:
+            raise ValueError("adaptive scheduling requires a positive decode percentage")
         self.native = native
         self.stats = {}
         if native is not None:
@@ -55,7 +58,8 @@ class ChatServer:
             if not 1 <= gpu_percent <= 95 or not 1 <= min_batch <= 2048:
                 raise ValueError("GPU percentage must be 1..95 and minimum batch 1..2048")
             self.env.update(GGML_BACKEND_PATH=str(plugin), HELIX_GPU_PERCENT=str(gpu_percent),
-                            HELIX_MIN_BATCH=str(min_batch), HELIX_DECODE_PERCENT=str(decode_percent))
+                            HELIX_MIN_BATCH=str(min_batch), HELIX_DECODE_PERCENT=str(decode_percent),
+                            HELIX_ADAPTIVE="1" if adaptive else "0")
         if sys.platform.startswith("linux"):
             libs = self.env.get("LD_LIBRARY_PATH")
             self.env["LD_LIBRARY_PATH"] = str(self.binary.parent) + (":" + libs if libs else "")
@@ -137,7 +141,8 @@ class ChatServer:
 
 
 def _native_stats(log):
-    stats = dict(matmuls=0, gpu_rows=0, cpu_rows=0, retries=0, cache_hits=0, cache_bytes=0, vectors=0)
+    stats = dict(matmuls=0, gpu_rows=0, cpu_rows=0, retries=0, cache_hits=0, cache_bytes=0, vectors=0,
+                 cpu_vectors=0, selected_rows=0)
     for line in log:
         if line.startswith(b"helixcore: renderer="):
             stats["renderer"] = line.split(b"=", 1)[1].strip().decode(errors="replace")

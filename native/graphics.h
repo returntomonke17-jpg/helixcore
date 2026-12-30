@@ -1,5 +1,6 @@
 #pragma once
 #include <stdbool.h>
+#include <stdint.h>
 
 struct graphics;
 struct graphics *gl_start(void);
@@ -9,7 +10,7 @@ bool gl_submit(struct graphics *, const float *weights, const float *input, int 
 bool gl_collect(struct graphics *, float *out, int stride);
 void gl_detach(struct graphics *);
 
-// Single-token path for static Q6_K output weights, packed across 1024 vocabulary rows.
-bool gl_vector_init(struct graphics *, int k, int rows, const signed char *codes, const float *scales);
-bool gl_vector_submit(struct graphics *, const float *input);
+// Single-token path for static Q6_K or Q8_0 output weights, packed across 1024 vocabulary rows.
+bool gl_vector_init(struct graphics *, int k, int rows, const uint32_t *packed, const uint16_t *scales);
+bool gl_vector_submit(struct graphics *, const float *input, int rows);
 bool gl_vector_collect(struct graphics *, float *out);

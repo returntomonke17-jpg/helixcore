@@ -196,15 +196,31 @@ void gl_detach(struct graphics *g) {
 // reduces partials so a single input vector still fills the execution units.
 static const char vector_shader[] =
     "#version 330 core\n"
-    "uniform isampler2D codes; uniform sampler2D scales, inputs; out float result;"
+    "uniform usampler2D codes; uniform sampler2D inputs; out float result;"
+    "vec4 unpack6(uint v){return vec4((uvec4(v)>>uvec4(0,6,12,18)) & 63u)-32.;}"
     "void main(){ int x=int(gl_FragCoord.x), y=int(gl_FragCoord.y);"
     " int first=(y*16)%textureSize(inputs,0).x;"
     " float sum=0.;"
-    " for(int i=0;i<4;i++){ vec4 part=vec4(0);"
-    "  for(int j=0;j<4;j++){ int p=4*i+j;"
-    "    part+=vec4(texelFetch(codes,ivec2(x,y*16+p),0))*texelFetch(inputs,ivec2(first+p,0),0);"
-    "  }"
-    "  sum+=dot(part,vec4(1))*texelFetch(scales,ivec2(x,y*4+i),0).r;"
+    " for(int i=0;i<4;i++){"
+    "  uvec4 q=texelFetch(codes,ivec2(x,y*4+i),0);"
+    "  uint w=(q.x>>24)|((q.y>>24)<<8)|((q.z>>24)<<16);"
+    "  int j=first+4*i;"
+    "  vec4 part=unpack6(q.x)*texelFetch(inputs,ivec2(j,0),0);"
+    "  part+=unpack6(q.y)*texelFetch(inputs,ivec2(j+1,0),0);"
+    "  part+=unpack6(q.z)*texelFetch(inputs,ivec2(j+2,0),0);"
+    "  part+=unpack6(w)*texelFetch(inputs,ivec2(j+3,0),0);"
+    "  sum+=dot(part,vec4(1))*uintBitsToFloat(q.w);"
+    " } result=sum; }";
+
+static const char q8_shader[] =
+    "#version 330 core\n"
+    "uniform isampler2D codes; uniform sampler2D inputs, scales; out float result;"
+    "void main(){ int x=int(gl_FragCoord.x), y=int(gl_FragCoord.y);"
+    " int first=(y*16)%textureSize(inputs,0).x; float sum=0.;"
+    " for(int i=0;i<2;i++){ vec4 part=vec4(0);"
+    "  for(int j=0;j<8;j++){ int p=i*8+j;"
+    "   part+=vec4(texelFetch(codes,ivec2(x,y*16+p),0))*texelFetch(inputs,ivec2(first+p,0),0);"
+    "  } sum+=dot(part,vec4(1))*texelFetch(scales,ivec2(x,y*2+i),0).r;"
     " } result=sum; }";
 
 static const char reduce_shader[] =
@@ -231,41 +247,47 @@ static bool bind_gl(struct graphics *g) {
     return eglBindAPI(EGL_OPENGL_API) && eglMakeCurrent(g->display, EGL_NO_SURFACE, EGL_NO_SURFACE, g->ctx);
 }
 
-bool gl_vector_init(struct graphics *g, int k, int rows, const signed char *codes, const float *scales) {
+bool gl_vector_init(struct graphics *g, int k, int rows, const uint32_t *packed, const uint16_t *scales) {
     if (!bind_gl(g))
         return false;
     g->depth = k;
     g->groups = rows / 1024;
-    g->vector_program = make_program(vector_shader);
+    g->vector_program = make_program(scales ? q8_shader : vector_shader);
     g->reduce_program = make_program(reduce_shader);
     if (!g->vector_program || !g->reduce_program)
         return false;
     glUseProgram(g->vector_program);
     glUniform1i(glGetUniformLocation(g->vector_program, "codes"), 0);
-    glUniform1i(glGetUniformLocation(g->vector_program, "scales"), 1);
-    glUniform1i(glGetUniformLocation(g->vector_program, "inputs"), 2);
+    glUniform1i(glGetUniformLocation(g->vector_program, "inputs"), 1);
     glUseProgram(g->reduce_program);
-    glUniform1i(glGetUniformLocation(g->reduce_program, "partials"), 3);
+    glUniform1i(glGetUniformLocation(g->reduce_program, "partials"), 2);
     glUniform1i(glGetUniformLocation(g->reduce_program, "count"), k / 64);
-    glGenTextures(5, g->vector_tex);
+    glGenTextures(4, g->vector_tex);
+    if (scales) {
+        glUseProgram(g->vector_program);
+        glUniform1i(glGetUniformLocation(g->vector_program, "scales"), 4);
+        glGenTextures(1, &g->vector_tex[4]);
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_2D, g->vector_tex[4]);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, 1024, g->groups * k / 32, 0, GL_RED, GL_HALF_FLOAT, scales);
+    }
     glGenFramebuffers(2, g->vector_fb);
-    int heights[] = {g->groups * k / 4, g->groups * k / 16, 1, g->groups * k / 64, g->groups};
-    GLenum formats[] = {GL_RGBA8I, GL_R32F, GL_RGBA32F, GL_R32F, GL_R32F};
-    for (int i = 0; i < 5; i++) {
+    int heights[] = {g->groups * k / (scales ? 4 : 16), 1, g->groups * k / 64, g->groups};
+    GLenum formats[] = {scales ? GL_RGBA8I : GL_RGBA32UI, GL_RGBA32F, GL_R32F, GL_R32F};
+    for (int i = 0; i < 4; i++) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, g->vector_tex[i]);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexImage2D(GL_TEXTURE_2D, 0, formats[i], i == 2 ? k / 4 : 1024, heights[i], 0,
+        glTexImage2D(GL_TEXTURE_2D, 0, formats[i], i == 1 ? k / 4 : 1024, heights[i], 0,
                      i == 0   ? GL_RGBA_INTEGER
-                     : i == 2 ? GL_RGBA
+                     : i == 1 ? GL_RGBA
                               : GL_RED,
-                     i == 0 ? GL_BYTE : GL_FLOAT,
-                     i == 0   ? (const void *)codes
-                     : i == 1 ? (const void *)scales
-                              : NULL);
-        if (i >= 3) {
-            glBindFramebuffer(GL_FRAMEBUFFER, g->vector_fb[i - 3]);
+                     i == 0 ? (scales ? GL_BYTE : GL_UNSIGNED_INT) : GL_FLOAT, i == 0 ? packed : NULL);
+        if (i >= 2) {
+            glBindFramebuffer(GL_FRAMEBUFFER, g->vector_fb[i - 2]);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g->vector_tex[i], 0);
             if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
                 return false;
@@ -274,13 +296,18 @@ bool gl_vector_init(struct graphics *g, int k, int rows, const signed char *code
     return !glGetError();
 }
 
-bool gl_vector_submit(struct graphics *g, const float *input) {
+bool gl_vector_submit(struct graphics *g, const float *input, int rows) {
+    g->groups = rows / 1024;
     if (!bind_gl(g))
         return false;
-    for (int i = 0; i < 4; i++) {
+    if (g->vector_tex[4]) {
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_2D, g->vector_tex[4]);
+    }
+    for (int i = 0; i < 3; i++) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, g->vector_tex[i]);
-        if (i == 2)
+        if (i == 1)
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, g->depth / 4, 1, GL_RGBA, GL_FLOAT, input);
     }
     glUseProgram(g->vector_program);

@@ -1,0 +1,260 @@
+[
+  {
+    "model": "qwen15.gguf",
+    "percent": 0,
+    "threads": 4,
+    "tokens": 32,
+    "samples": [
+      {
+        "decode_ts": 7.661070296003986,
+        "prompt_ms": 3007.512,
+        "seconds": 7.057095034999293,
+        "prompt_tokens": 48
+      },
+      {
+        "decode_ts": 7.744776148487846,
+        "prompt_ms": 3029.879,
+        "seconds": 7.037892977999945,
+        "prompt_tokens": 48
+      },
+      {
+        "decode_ts": 7.435784207785553,
+        "prompt_ms": 3002.626,
+        "seconds": 7.175131773999965,
+        "prompt_tokens": 48
+      }
+    ],
+    "median_ts": 7.661070296003986,
+    "cold_seconds": 7.018131223000637,
+    "peaks_kib": {
+      "VmHWM": 1103688,
+      "VmRSS": 1103688,
+      "RssAnon": 125172,
+      "RssFile": 978516,
+      "VmSwap": 0
+    },
+    "final_kib": {
+      "VmHWM": 1103688,
+      "VmRSS": 1103688,
+      "RssAnon": 125172,
+      "RssFile": 978516,
+      "VmSwap": 0
+    },
+    "native": {},
+    "first_reply": "Creating a simple 3D mesh of a cube involves several steps. Here's a step-by-step guide to help you create a basic 3D cube mesh",
+    "consistent": true
+  },
+  {
+    "model": "qwen15.gguf",
+    "percent": 8,
+    "threads": 4,
+    "tokens": 32,
+    "samples": [
+      {
+        "decode_ts": 7.6049918185007375,
+        "prompt_ms": 3035.829,
+        "seconds": 7.115487062999819,
+        "prompt_tokens": 48
+      },
+      {
+        "decode_ts": 7.626145674634676,
+        "prompt_ms": 3048.416,
+        "seconds": 7.116539423999711,
+        "prompt_tokens": 48
+      },
+      {
+        "decode_ts": 7.458232095852237,
+        "prompt_ms": 3125.113,
+        "seconds": 7.285219325000071,
+        "prompt_tokens": 48
+      }
+    ],
+    "median_ts": 7.6049918185007375,
+    "cold_seconds": 7.074513147999824,
+    "peaks_kib": {
+      "VmHWM": 1202824,
+      "VmRSS": 1179824,
+      "RssAnon": 144624,
+      "RssFile": 1035200,
+      "VmSwap": 0,
+      "i915_resident": 29564
+    },
+    "final_kib": {
+      "VmHWM": 1202824,
+      "VmRSS": 1179824,
+      "RssAnon": 144624,
+      "RssFile": 1035200,
+      "VmSwap": 0,
+      "i915_resident": 29524
+    },
+    "native": {
+      "matmuls": 130,
+      "gpu_rows": 1464320,
+      "cpu_rows": 18287360,
+      "retries": 0,
+      "cache_hits": 129,
+      "cache_bytes": 21626880,
+      "vectors": 130,
+      "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+    },
+    "first_reply": "Creating a simple 3D mesh of a cube involves several steps. Here's a step-by-step guide to help you create a basic 3D cube mesh",
+    "consistent": true
+  },
+  {
+    "model": "qwen15.gguf",
+    "percent": 4,
+    "threads": 4,
+    "tokens": 32,
+    "samples": [
+      {
+        "decode_ts": 7.548649217923416,
+        "prompt_ms": 3092.883,
+        "seconds": 7.202596508999704,
+        "prompt_tokens": 48
+      },
+      {
+        "decode_ts": 7.560293339381568,
+        "prompt_ms": 3041.752,
+        "seconds": 7.1452359690001686,
+        "prompt_tokens": 48
+      },
+      {
+        "decode_ts": 7.475155356636045,
+        "prompt_ms": 3037.098,
+        "seconds": 7.187320017999809,
+        "prompt_tokens": 48
+      }
+    ],
+    "median_ts": 7.548649217923416,
+    "cold_seconds": 7.111259127000267,
+    "peaks_kib": {
+      "VmHWM": 1181944,
+      "VmRSS": 1177480,
+      "RssAnon": 142312,
+      "RssFile": 1035168,
+      "VmSwap": 0,
+      "i915_resident": 13564
+    },
+    "final_kib": {
+      "VmHWM": 1181944,
+      "VmRSS": 1177480,
+      "RssAnon": 142312,
+      "RssFile": 1035168,
+      "VmSwap": 0,
+      "i915_resident": 13524
+    },
+    "native": {
+      "matmuls": 130,
+      "gpu_rows": 665600,
+      "cpu_rows": 19086080,
+      "retries": 0,
+      "cache_hits": 129,
+      "cache_bytes": 9830400,
+      "vectors": 130,
+      "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+    },
+    "first_reply": "Creating a simple 3D mesh of a cube involves several steps. Here's a step-by-step guide to help you create a basic 3D cube mesh",
+    "consistent": true
+  },
+  {
+    "model": "qwen15.gguf",
+    "percent": 0,
+    "threads": 4,
+    "tokens": 32,
+    "samples": [
+      {
+        "decode_ts": 7.788093512392489,
+        "prompt_ms": 3073.89,
+        "seconds": 7.057726490000277,
+        "prompt_tokens": 48
+      },
+      {
+        "decode_ts": 7.7141369771930295,
+        "prompt_ms": 3005.323,
+        "seconds": 7.027980711000055,
+        "prompt_tokens": 48
+      },
+      {
+        "decode_ts": 7.785445185568598,
+        "prompt_ms": 3019.452,
+        "seconds": 7.005633885999487,
+        "prompt_tokens": 48
+      }
+    ],
+    "median_ts": 7.785445185568598,
+    "cold_seconds": 6.993287289999898,
+    "peaks_kib": {
+      "VmHWM": 1103772,
+      "VmRSS": 1103772,
+      "RssAnon": 125176,
+      "RssFile": 978596,
+      "VmSwap": 0
+    },
+    "final_kib": {
+      "VmHWM": 1103772,
+      "VmRSS": 1103772,
+      "RssAnon": 125176,
+      "RssFile": 978596,
+      "VmSwap": 0
+    },
+    "native": {},
+    "first_reply": "Creating a simple 3D mesh of a cube involves several steps. Here's a step-by-step guide to help you create a basic 3D cube mesh",
+    "consistent": true
+  },
+  {
+    "model": "qwen15.gguf",
+    "percent": 16,
+    "threads": 4,
+    "tokens": 32,
+    "samples": [
+      {
+        "decode_ts": 7.049195425299563,
+        "prompt_ms": 3039.742,
+        "seconds": 7.440332731999661,
+        "prompt_tokens": 48
+      },
+      {
+        "decode_ts": 7.100481664609436,
+        "prompt_ms": 3122.296,
+        "seconds": 7.491088922000017,
+        "prompt_tokens": 48
+      },
+      {
+        "decode_ts": 6.876007834212796,
+        "prompt_ms": 3032.979,
+        "seconds": 7.544190700999934,
+        "prompt_tokens": 48
+      }
+    ],
+    "median_ts": 7.049195425299563,
+    "cold_seconds": 7.5337195320007595,
+    "peaks_kib": {
+      "VmHWM": 1244252,
+      "VmRSS": 1173896,
+      "RssAnon": 138732,
+      "RssFile": 1035164,
+      "VmSwap": 0,
+      "i915_resident": 56444
+    },
+    "final_kib": {
+      "VmHWM": 1244252,
+      "VmRSS": 1173896,
+      "RssAnon": 138732,
+      "RssFile": 1035164,
+      "VmSwap": 0,
+      "i915_resident": 56404
+    },
+    "native": {
+      "matmuls": 130,
+      "gpu_rows": 3061760,
+      "cpu_rows": 16689920,
+      "retries": 0,
+      "cache_hits": 129,
+      "cache_bytes": 45219840,
+      "vectors": 130,
+      "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+    },
+    "first_reply": "Creating a simple 3D mesh of a cube involves several steps. Here's a step-by-step guide to help you create a basic 3D cube mesh",
+    "consistent": true
+  }
+]

@@ -22,7 +22,9 @@ struct hc {
     struct saved_weight cache[512];
     size_t used, limit;
     int count;
-    unsigned long long hits;
+    unsigned long long hits, vectors;
+    const void *output_addr;
+    int output_k, output_rows;
     struct graphics *gl;
     ggml_backend_t cpu;
     ggml_backend_set_n_threads_t threads;
@@ -42,15 +44,47 @@ static int setting(const char *key, int fallback, int max) {
     return !*end && value > 0 && value <= max ? (int)value : fallback;
 }
 
+// Only opt in for an immutable, directly mapped vocabulary projection.
+// Thousands of smaller hidden-layer dispatches are slower than CPU on Gen7.
+static int decode_rows(const struct ggml_tensor *t) {
+    int percent = setting("HELIX_DECODE_PERCENT", 0, 50);
+    if (!percent || t->ne[1] != 1)
+        return 0;
+    const struct ggml_tensor *w = t->src[0];
+    int64_t k = w->ne[0], m = w->ne[1];
+    if ((strcmp(w->name, "output.weight") && strcmp(w->name, "token_embd.weight")) ||
+        w->type != GGML_TYPE_Q6_K || k < 256 || k > 8192 || k % 256 || m < 16384 || m > 1048576 ||
+        !w->buffer || w->buffer->usage != GGML_BACKEND_BUFFER_USAGE_WEIGHTS ||
+        w->nb[1] != (size_t)(k / 256) * 210)
+        return 0;
+    int rows = m * percent / 100;
+    if (rows < 1024)
+        rows = 1024;
+    // 1 byte/code plus a float scale per 16 values. Keep within 16K texture height.
+    int budget = setting("HELIX_CACHE_MB", 128, 512);
+    const char *cache = getenv("HELIX_CACHE_MB");
+    if (cache && !strcmp(cache, "0"))
+        return 0;
+    int groups = rows / 1024;
+    if (groups > 65536 / k)
+        groups = 65536 / k;
+    // Keep half of the backend cache available for prompt processing.
+    if (groups > budget * 512 / (k * 5 / 4))
+        groups = budget * 512 / (k * 5 / 4);
+    return groups * 1024;
+}
+
 static bool supports(ggml_backend_dev_t dev, const struct ggml_tensor *t) {
     if (t->op != GGML_OP_MUL_MAT || !t->src[0] || !t->src[1] || t->src[2] || t->src[3] ||
         t->op_params[1] != 0)
         return false;
     const struct ggml_tensor *w = t->src[0], *x = t->src[1];
     int64_t k = w->ne[0], m = w->ne[1], n = x->ne[1];
-    if (k < 32 || k > 16384 || k % 4 || m < 32 || m > 16384 || m % 4 ||
-        n < setting("HELIX_MIN_BATCH", 128, 2048) || n > 2048 || k * m > 16777216 || k * n > 4194304 ||
-        m * n > 4194304 || k != x->ne[0] || m != t->ne[0] || n != t->ne[1])
+    if (!decode_rows(t) && (k < 32 || k > 16384 || k % 4 || m < 32 || m > 16384 || m % 4 ||
+                            n < setting("HELIX_MIN_BATCH", 128, 2048) || n > 2048 || k * m > 16777216 ||
+                            k * n > 4194304 || m * n > 4194304))
+        return false;
+    if (k != x->ne[0] || m != t->ne[0] || n != t->ne[1])
         return false;
     ggml_backend_dev_t cpu = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
     return cpu && ggml_backend_dev_supports_op(cpu, t) && x->type == GGML_TYPE_F32 &&
@@ -112,7 +146,9 @@ static struct saved_weight *lookup(struct hc *h, const struct ggml_tensor *w, in
         }
     }
     size_t size = bytes + sizeof(float) * rows * w->ne[0];
-    if (h->count == 512 || h->used + size > h->limit)
+    size_t allowance = setting("HELIX_DECODE_PERCENT", 0, 50) ? h->limit / 2 : h->limit;
+    size_t vector_bytes = (size_t)h->output_rows * h->output_k * 5 / 4;
+    if (h->count == 512 || h->used - vector_bytes + size > allowance)
         return NULL;
     void *copy = malloc(bytes);
     if (!copy)
@@ -124,9 +160,103 @@ static struct saved_weight *lookup(struct hc *h, const struct ggml_tensor *w, in
     return e;
 }
 
+// Expand the signed six-bit codes once, without changing their precision.
+// Adjacent shader lanes read consecutive vocabulary entries at each dot offset.
+static bool pack_output(struct hc *h, const struct ggml_tensor *w, int rows) {
+    int k = w->ne[0];
+    size_t size = (size_t)rows * k;
+    if (h->used + size * 5 / 4 > h->limit)
+        return false;
+    signed char *codes = malloc(size);
+    float *scales = malloc(size / 16 * sizeof(float));
+    if (!codes || !scales) {
+        free(codes);
+        free(scales);
+        return false;
+    }
+    for (int r = 0; r < rows; r++) {
+        const unsigned char *p = (const unsigned char *)w->data + r * w->nb[1];
+        const int lane = r % 1024, base = (r / 1024) * k;
+        for (int block = 0; block < k; block += 256, p += 210) {
+            ggml_fp16_t half;
+            memcpy(&half, p + 208, 2);
+            float d = ggml_fp16_to_fp32(half);
+            for (int i = 0; i < 16; i++)
+                scales[((base + block) / 16 + i) * 1024 + lane] = d * (int8_t)p[192 + i];
+            for (int i = 0; i < 256; i++) {
+                int group = i % 128 / 32, col = i % 32;
+                int lo = p[(i / 128) * 64 + (group % 2) * 32 + col];
+                int hi = p[128 + (i / 128) * 32 + col];
+                int q = ((lo >> (4 * (group / 2))) & 15) | (((hi >> (group * 2)) & 3) << 4);
+                codes[(((base + block + i) / 4) * 1024 + lane) * 4 + i % 4] = (signed char)(q - 32);
+            }
+        }
+    }
+    bool ok = gl_vector_init(h->gl, k, rows, codes, scales);
+    free(codes);
+    free(scales);
+    if (ok) {
+        h->used += size * 5 / 4;
+        h->output_addr = w->data;
+        h->output_k = k;
+        h->output_rows = rows;
+    }
+    return ok;
+}
+
+// Mirror ggml's signed Q8_K activation grid before combining GPU and CPU
+// logits. This avoids giving one part of the vocabulary different inputs.
+static void round_input(float *dst, const float *src, int k) {
+    for (int i = 0; i < k; i += 256) {
+        float peak = 0;
+        for (int j = i; j < i + 256; j++)
+            if (fabsf(src[j]) > fabsf(peak))
+                peak = src[j];
+        float inv = peak ? -127.f / peak : 1.f;
+        float scale = 1.f / inv;
+        for (int j = i; j < i + 256; j++)
+            dst[j] = nearbyintf(src[j] * inv) * scale;
+    }
+}
+
+static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
+    const struct ggml_tensor *w = t->src[0], *x = t->src[1];
+    if (!h->gl)
+        h->gl = gl_start();
+    if (!h->gl)
+        return false;
+    if (!h->output_addr) {
+        if (!pack_output(h, w, rows))
+            return false;
+    } else if (h->output_addr != w->data || h->output_k != w->ne[0] || h->output_rows != rows) {
+        return false;
+    } else
+        h->hits++;
+    float rounded[8192];
+    round_input(rounded, x->data, h->output_k);
+    if (!gl_vector_submit(h->gl, rounded))
+        return false;
+    float *out = t->data;
+    if (cpu_part(h, t, rows, out + rows) != GGML_STATUS_SUCCESS || !gl_vector_collect(h->gl, out))
+        return false;
+    for (int i = 0; i < rows; i++)
+        if (!isfinite(out[i]))
+            return false;
+    if (!h->vectors)
+        fprintf(stderr, "helixcore: vector k=%d rows=%lld gpu=%d\n", h->output_k, (long long)w->ne[1], rows);
+    h->calls++;
+    h->vectors++;
+    h->gpu_rows += rows;
+    h->cpu_rows += w->ne[1] - rows;
+    return true;
+}
+
 static bool multiply(struct hc *h, struct ggml_tensor *t) {
     const struct ggml_tensor *w = t->src[0], *x = t->src[1];
     const int m = w->ne[1], n = x->ne[1], k = w->ne[0];
+    int rows = decode_rows(t);
+    if (rows)
+        return vector_product(h, t, rows);
     int split = (m * setting("HELIX_GPU_PERCENT", 12, 95) / 100) / 4 * 4;
     if (split < 4)
         split = 4;
@@ -205,10 +335,10 @@ static enum ggml_status compute(ggml_backend_t backend, struct ggml_cgraph *grap
 
 static void destroy(ggml_backend_t backend) {
     struct hc *h = backend->context;
-    fprintf(
-        stderr,
-        "helixcore: matmuls=%llu gpu_rows=%llu cpu_rows=%llu retries=%llu cache_hits=%llu cache_bytes=%zu\n",
-        h->calls, h->gpu_rows, h->cpu_rows, h->retries, h->hits, h->used);
+    fprintf(stderr,
+            "helixcore: matmuls=%llu gpu_rows=%llu cpu_rows=%llu retries=%llu cache_hits=%llu "
+            "cache_bytes=%zu vectors=%llu\n",
+            h->calls, h->gpu_rows, h->cpu_rows, h->retries, h->hits, h->used, h->vectors);
     for (int i = 0; i < h->count; i++)
         free(h->cache[i].snapshot);
     if (h->scratch)

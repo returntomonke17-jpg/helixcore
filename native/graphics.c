@@ -14,6 +14,8 @@ struct graphics {
     EGLContext ctx;
     GLuint program, tex[6], fbo, vao;
     int width[6], height[6];
+    GLuint vector_program, reduce_program, vector_tex[5], vector_fb[2];
+    int depth, groups;
 };
 
 static const char vertex[] = "#version 330 core\n"
@@ -143,6 +145,8 @@ bool gl_submit(struct graphics *g, const float *weights, const float *input, int
     if (eglGetCurrentContext() != g->ctx &&
         (!eglBindAPI(EGL_OPENGL_API) || !eglMakeCurrent(g->display, EGL_NO_SURFACE, EGL_NO_SURFACE, g->ctx)))
         return false;
+    glUseProgram(g->program);
+    glBindFramebuffer(GL_FRAMEBUFFER, g->fbo);
     if (!cached) {
         texture(g, 0, k / 4, rows, weights);
     } else {
@@ -186,4 +190,112 @@ bool gl_collect(struct graphics *g, float *out, int stride) {
 void gl_detach(struct graphics *g) {
     if (g && eglGetCurrentContext() == g->ctx)
         eglMakeCurrent(g->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+}
+
+// A work item computes a 64-weight partial dot product. The second pass
+// reduces partials so a single input vector still fills the execution units.
+static const char vector_shader[] =
+    "#version 330 core\n"
+    "uniform isampler2D codes; uniform sampler2D scales, inputs; out float result;"
+    "void main(){ int x=int(gl_FragCoord.x), y=int(gl_FragCoord.y);"
+    " int first=(y*16)%textureSize(inputs,0).x;"
+    " float sum=0.;"
+    " for(int i=0;i<4;i++){ vec4 part=vec4(0);"
+    "  for(int j=0;j<4;j++){ int p=4*i+j;"
+    "    part+=vec4(texelFetch(codes,ivec2(x,y*16+p),0))*texelFetch(inputs,ivec2(first+p,0),0);"
+    "  }"
+    "  sum+=dot(part,vec4(1))*texelFetch(scales,ivec2(x,y*4+i),0).r;"
+    " } result=sum; }";
+
+static const char reduce_shader[] =
+    "#version 330 core\n"
+    "uniform sampler2D partials; uniform int count; out float result;"
+    "void main(){ int x=int(gl_FragCoord.x), y=int(gl_FragCoord.y); float sum=0.;"
+    " for(int i=0;i<count;i++) sum+=texelFetch(partials,ivec2(x,y*count+i),0).r;"
+    " result=sum; }";
+
+static GLuint make_program(const char *source) {
+    GLuint program = glCreateProgram();
+    if (!attach(program, GL_VERTEX_SHADER, vertex) || !attach(program, GL_FRAGMENT_SHADER, source))
+        return 0;
+    glLinkProgram(program);
+    GLint ok = 0;
+    glGetProgramiv(program, GL_LINK_STATUS, &ok);
+    return ok ? program : 0;
+}
+
+static bool bind_gl(struct graphics *g) {
+    EGLContext current = eglGetCurrentContext();
+    if (current)
+        return current == g->ctx;
+    return eglBindAPI(EGL_OPENGL_API) && eglMakeCurrent(g->display, EGL_NO_SURFACE, EGL_NO_SURFACE, g->ctx);
+}
+
+bool gl_vector_init(struct graphics *g, int k, int rows, const signed char *codes, const float *scales) {
+    if (!bind_gl(g))
+        return false;
+    g->depth = k;
+    g->groups = rows / 1024;
+    g->vector_program = make_program(vector_shader);
+    g->reduce_program = make_program(reduce_shader);
+    if (!g->vector_program || !g->reduce_program)
+        return false;
+    glUseProgram(g->vector_program);
+    glUniform1i(glGetUniformLocation(g->vector_program, "codes"), 0);
+    glUniform1i(glGetUniformLocation(g->vector_program, "scales"), 1);
+    glUniform1i(glGetUniformLocation(g->vector_program, "inputs"), 2);
+    glUseProgram(g->reduce_program);
+    glUniform1i(glGetUniformLocation(g->reduce_program, "partials"), 3);
+    glUniform1i(glGetUniformLocation(g->reduce_program, "count"), k / 64);
+    glGenTextures(5, g->vector_tex);
+    glGenFramebuffers(2, g->vector_fb);
+    int heights[] = {g->groups * k / 4, g->groups * k / 16, 1, g->groups * k / 64, g->groups};
+    GLenum formats[] = {GL_RGBA8I, GL_R32F, GL_RGBA32F, GL_R32F, GL_R32F};
+    for (int i = 0; i < 5; i++) {
+        glActiveTexture(GL_TEXTURE0 + i);
+        glBindTexture(GL_TEXTURE_2D, g->vector_tex[i]);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexImage2D(GL_TEXTURE_2D, 0, formats[i], i == 2 ? k / 4 : 1024, heights[i], 0,
+                     i == 0   ? GL_RGBA_INTEGER
+                     : i == 2 ? GL_RGBA
+                              : GL_RED,
+                     i == 0 ? GL_BYTE : GL_FLOAT,
+                     i == 0   ? (const void *)codes
+                     : i == 1 ? (const void *)scales
+                              : NULL);
+        if (i >= 3) {
+            glBindFramebuffer(GL_FRAMEBUFFER, g->vector_fb[i - 3]);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g->vector_tex[i], 0);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+                return false;
+        }
+    }
+    return !glGetError();
+}
+
+bool gl_vector_submit(struct graphics *g, const float *input) {
+    if (!bind_gl(g))
+        return false;
+    for (int i = 0; i < 4; i++) {
+        glActiveTexture(GL_TEXTURE0 + i);
+        glBindTexture(GL_TEXTURE_2D, g->vector_tex[i]);
+        if (i == 2)
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, g->depth / 4, 1, GL_RGBA, GL_FLOAT, input);
+    }
+    glUseProgram(g->vector_program);
+    glBindFramebuffer(GL_FRAMEBUFFER, g->vector_fb[0]);
+    glViewport(0, 0, 1024, g->groups * g->depth / 64);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glUseProgram(g->reduce_program);
+    glBindFramebuffer(GL_FRAMEBUFFER, g->vector_fb[1]);
+    glViewport(0, 0, 1024, g->groups);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glFlush();
+    return !glGetError();
+}
+
+bool gl_vector_collect(struct graphics *g, float *out) {
+    glReadPixels(0, 0, 1024, g->groups, GL_RED, GL_FLOAT, out);
+    return !glGetError();
 }

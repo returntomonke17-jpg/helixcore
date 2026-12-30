@@ -69,10 +69,62 @@ static void test(ggml_backend_t backend, enum ggml_type type, int n) {
     memcpy(a, out, M * n * sizeof(float));
     memset(out, 0, M * n * sizeof(float));
     CHECK(ggml_backend_graph_compute(backend, graph) == GGML_STATUS_SUCCESS);
-    for (int i = 0; i < M*n; ++i)
+    for (int i = 0; i < M * n; ++i)
         CHECK(fabsf(a[i] - out[i]) < 1e-5f);
     ggml_backend_buffer_free(w->buffer);
     free(a);
+    ggml_free(ctx);
+}
+
+// A weight matrix large enough to exercise the separate single-token shader.
+// Compare its rows against decoded Q6_K, not the unquantized source weights.
+static void vector_test(ggml_backend_t backend) {
+    enum { K = 512, M = 32768 };
+    struct ggml_context *ctx = ggml_init((struct ggml_init_params){.mem_size = 20 * 1024 * 1024});
+    struct ggml_tensor *w = ggml_new_tensor_2d(ctx, GGML_TYPE_Q6_K, K, M);
+    ggml_set_name(w, "output.weight");
+    struct ggml_tensor *x = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, K, 1);
+    struct ggml_tensor *y = ggml_mul_mat(ctx, w, x);
+    CHECK(!ggml_backend_supports_op(backend, y));
+    w->buffer = ggml_backend_buft_alloc_buffer(ggml_backend_cpu_buffer_type(), ggml_nbytes(w));
+    CHECK(w->buffer);
+    ggml_backend_buffer_set_usage(w->buffer, GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
+    w->data = ggml_backend_buffer_get_base(w->buffer);
+    CHECK(ggml_backend_supports_op(backend, y));
+    struct ggml_cgraph *graph = ggml_new_graph_custom(ctx, 16, false);
+    ggml_build_forward_expand(graph, y);
+    ggml_backend_t cpu = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_CPU, NULL);
+    CHECK(cpu);
+    float row[K];
+    for (int i = 0; i < M; i++) {
+        for (int j = 0; j < K; j++)
+            row[j] = rand() / (float)RAND_MAX - 0.5f;
+        ggml_quantize_chunk(w->type, row, (char *)w->data + i * w->nb[1], 0, 1, K, NULL);
+    }
+    for (int pass = 0; pass < 3; pass++) {
+        float *input = x->data;
+        for (int j = 0; j < K; j++)
+            input[j] = rand() / (float)RAND_MAX - 0.5f;
+        CHECK(ggml_backend_graph_compute(cpu, graph) == GGML_STATUS_SUCCESS);
+        float host[M];
+        memcpy(host, y->data, sizeof(host));
+        memset(y->data, 0, sizeof(host));
+        CHECK(ggml_backend_graph_compute(backend, graph) == GGML_STATUS_SUCCESS);
+        double err = 0, norm = 0;
+        for (int i = 0; i < M; i++) {
+            ggml_get_type_traits(w->type)->to_float((char *)w->data + i * w->nb[1], row, K);
+            double ref = 0;
+            for (int j = 0; j < K; j++)
+                ref += (double)row[j] * input[j];
+            double delta = ((float *)y->data)[i] - ref;
+            CHECK(fabsf(((float *)y->data)[i] - host[i]) < 0.0001f);
+            err += delta * delta;
+            norm += ref * ref;
+        }
+        CHECK(sqrt(err / norm) < 0.02);
+    }
+    ggml_backend_free(cpu);
+    ggml_backend_buffer_free(w->buffer);
     ggml_free(ctx);
 }
 
@@ -90,8 +142,10 @@ int main(int argc, char **argv) {
                               GGML_TYPE_TQ1_0,  GGML_TYPE_TQ2_0, GGML_TYPE_IQ4_NL,  GGML_TYPE_IQ4_XS,
                               GGML_TYPE_IQ2_S,  GGML_TYPE_IQ3_S, GGML_TYPE_IQ3_XXS, GGML_TYPE_IQ2_XXS,
                               GGML_TYPE_IQ2_XS, GGML_TYPE_IQ1_S, GGML_TYPE_IQ1_M};
-    for (size_t i = 0; i < sizeof(types) / sizeof(*types); i++)
-        test(backend, types[i], 33 + i % 4);
+    if (!getenv("HELIX_VECTOR_TEST_ONLY"))
+        for (size_t i = 0; i < sizeof(types) / sizeof(*types); i++)
+            test(backend, types[i], 33 + i % 4);
+    vector_test(backend);
     ggml_backend_free(backend);
     ggml_quantize_free();
     return 0;

@@ -60,7 +60,8 @@ and any tool probes. `helixcore chat-bench` also reports these statistics.
 | Launcher flag | Environment for direct llama.cpp | Default | Meaning |
 |---|---|---:|---|
 | `--gpu-percent` | `HELIX_GPU_PERCENT` | 12 | Requested fraction of output channels, 1–95%, aligned to four and capped by staging space |
-| `--min-batch` | `HELIX_MIN_BATCH` | 128 | Minimum token columns per multiplication, 1–2048 |
+| `--decode-percent` | `HELIX_DECODE_PERCENT` | 0 | Requested percentage of Q6_K vocabulary rows on the GPU, 0–50% |
+| `--min-batch` | `HELIX_MIN_BATCH` | 128 | Minimum prompt token columns per multiplication, 1–2048 |
 | Inherited | `HELIX_CACHE_MB` | 128 | MiB budget per backend for weight snapshots and texture payloads, 0–512 |
 
 Keep short batches on the CPU for lower overhead. The threshold applies to
@@ -68,6 +69,37 @@ the actual tensor, which may differ from the total context length. A setting
 of 1 includes eligible single-token operations and can be much slower.
 The cache is additional to the model, KV cache, CPU scratch space, graphics
 driver overhead and temporary textures. Set its budget to zero to disable it.
+
+## Single-token generation
+
+To enable the experimental decoder on the tested 1.5B model, keep the
+prompt threshold at 128 and use a separate decode share.
+
+```sh
+helixcore serve .venv/chat/qwen15.gguf --server "$BIN/llama-server" \
+  --threads 4 --context 2048 --native "$PLUGIN" --decode-percent 8
+```
+
+Look for `helixcore: vector` with the actual GPU row count. The exit
+counter `vectors` counts successful single-column operations, including
+warmup and final prompt projections. It is a subset of `matmuls`.
+See the [speed and memory comparison](../benchmarks/decode.md).
+
+The GPU scores a prefix of the vocabulary while the CPU scores the remaining
+tokens. HelixCore expands Q6_K weights once into signed integer codes and
+scales. It rounds each activation block to the ggml Q8_K grid, computes
+64-element partial dot products in OpenGL, then reduces them to logits.
+Small floating-point differences can still affect sampling.
+
+This path requires immutable Q6_K `output.weight` or `token_embd.weight`,
+16,384–1,048,576 vocabulary rows and a hidden size of 256–8,192 divisible
+by 256. Check the output tensor type even for a Q4_K_M file. Use one model
+per backend lifetime and restart before changing weights. The packed cache
+uses the weight address and shape and cannot detect in-place edits.
+The GPU share rounds down to groups of 1,024 rows with a minimum of one
+group, subject to texture limits and half the cache budget. A zero cache
+budget disables this path. The remaining half is reserved for prompt weights
+when decoding is enabled. Other output types stay on CPU at default thresholds.
 
 ## Model coverage
 
@@ -82,7 +114,7 @@ driver overhead and temporary textures. Set its budget to zero to disable it.
   and both Q8_0 SmolVLM files with their original names. See
   [ThinkPad results](../benchmarks/native.md) for model links.
 
-The plugin accepts contiguous 2-D GGML_OP_MUL_MAT with FP32 activations and
+The general prompt path accepts contiguous 2-D GGML_OP_MUL_MAT with FP32 activations and
 output, CPU-supported weights that are FP32 or have a ggml float converter,
 and no extra scaling tensors or special hints. Inner and output dimensions
 must be multiples of four from 32 to 16,384. Input and output activations
@@ -93,11 +125,11 @@ missing from the host. The Python DiT and PyTorch paths remain independent.
 
 ## Execution and recovery
 
-The shader computes four tokens by four channels per fragment. The backend
+The prompt shader computes four tokens by four channels per fragment. The backend
 uploads a portion of the weights decoded into FP32, flushes the graphics
 queue, runs the other channels with ggml CPU kernels, then interleaves the
 results. Quantized CPU dot products and GPU FP32 dot products can differ.
-Greedy replies can change even with a fixed seed. Cached weights are compared
+Greedy replies can change even with a fixed seed. Cached prompt weights are compared
 byte for byte before reuse. Cache misses beyond budget use transient textures.
 
 The first dispatch checks the hardware renderer and runs a known matrix
@@ -105,7 +137,9 @@ through the shader. Recoverable GL errors, unavailable hardware, staging
 allocation failures and nonfinite GPU output disable the GPU for that backend
 and retry the entire operation on CPU. The native test suite also forces
 Mesa software rendering to verify recovery. It checks 27 weight formats,
-odd token counts, weight mutation, cache reuse and CPU-only scheduling.
+odd token counts, prompt weight mutation, cache reuse and CPU-only scheduling.
+It checks three changing decode inputs against ggml CPU logits (absolute
+error below 0.0001) and a dequantized reference (relative RMS below 2%).
 
 The foreground `helixcore serve` launcher restarts once without the plugin
 after common native fault signals. It cannot restore an interrupted request,

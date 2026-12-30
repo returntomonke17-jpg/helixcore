@@ -31,6 +31,8 @@ def main():
         chat.add_argument("--port", type=int, default=1234)
         chat.add_argument("--native", help="Trusted HelixCore ggml shared library")
         chat.add_argument("--gpu-percent", type=int, default=12)
+        chat.add_argument("--decode-percent", type=int, default=0,
+                          help="GPU percentage for static Q6_K vocabulary projection (0 disables)")
         chat.add_argument("--min-batch", type=int, default=128)
         if name == "serve":
             chat.add_argument("--threads", type=int, default=2)

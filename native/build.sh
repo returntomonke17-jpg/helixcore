@@ -10,7 +10,7 @@ here=$(dirname "$0")
 ${CC:-cc} -std=c11 -O3 -Wall -Wextra -Wno-unused-parameter -fPIC -shared \
   -DGGML_BACKEND_DL -I"$src/ggml/include" -I"$src/ggml/src" ${CPPFLAGS:-} \
   "$here/backend.c" "$here/graphics.c" -L"$bin" -lggml -lggml-base \
-  ${GL_LIBS:--lEGL -lGL} -Wl,-z,defs -Wl,-rpath,'$ORIGIN' \
+  ${GL_LIBS:--lEGL -lGL} -lm -Wl,-z,defs -Wl,-rpath,'$ORIGIN' \
   -o "$out/libggml-helixcore.so"
 ${CC:-cc} -std=c11 -O2 -Wall -Wextra -I"$src/ggml/include" ${CPPFLAGS:-} \
   "$here/check.c" -L"$bin" -lggml -lggml-base -lm -o "$out/helix-check"

@@ -1,0 +1,128 @@
+[
+  {
+    "hybrid": false,
+    "seconds": 16.39130299699991,
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 497,
+      "prompt_ms": 15597.331,
+      "prompt_per_token_ms": 31.38295975855131,
+      "prompt_per_second": 31.864426035454397,
+      "predicted_n": 13,
+      "predicted_ms": 789.405,
+      "predicted_per_token_ms": 65.78375,
+      "predicted_per_second": 15.201322515058813
+    },
+    "reply": "Object 25 is a cube with six square faces.",
+    "native": {}
+  },
+  {
+    "hybrid": true,
+    "seconds": 15.886323804000313,
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 497,
+      "prompt_ms": 15069.728,
+      "prompt_per_token_ms": 30.321384305835007,
+      "prompt_per_second": 32.98002458969399,
+      "predicted_n": 13,
+      "predicted_ms": 812.433,
+      "predicted_per_token_ms": 67.70275,
+      "predicted_per_second": 14.770448763159546
+    },
+    "reply": "Object 25 is a cube with six square faces.",
+    "native": {
+      "matmuls": 176,
+      "gpu_rows": 178000,
+      "cpu_rows": 2394544,
+      "retries": 0,
+      "cache_hits": 14,
+      "cache_bytes": 83667696,
+      "vectors": 11,
+      "cpu_vectors": 4,
+      "selected_rows": 12288,
+      "plan_hits": 11,
+      "submit_us": 4652,
+      "collect_us": 14761,
+      "gaps": 0,
+      "ivy_calls": 15,
+      "attn_calls": 24,
+      "attn_rows": 2976,
+      "kv_bytes": 1523712,
+      "kv_skipped": 4767744,
+      "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)",
+      "intervals_us": [
+        {
+          "selected": 12288,
+          "0": 67823,
+          "8192": 65250,
+          "12288": 65113,
+          "17408": 69920
+        }
+      ]
+    }
+  },
+  {
+    "hybrid": true,
+    "seconds": 15.914703710999675,
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 497,
+      "prompt_ms": 15106.145,
+      "prompt_per_token_ms": 30.394657947686117,
+      "prompt_per_second": 32.90051829901011,
+      "predicted_n": 13,
+      "predicted_ms": 803.966,
+      "predicted_per_token_ms": 66.99716666666667,
+      "predicted_per_second": 14.926004333516591
+    },
+    "reply": "Object 25 is a cube with six square faces.",
+    "native": {
+      "matmuls": 176,
+      "gpu_rows": 178000,
+      "cpu_rows": 2394544,
+      "retries": 0,
+      "cache_hits": 14,
+      "cache_bytes": 83667696,
+      "vectors": 11,
+      "cpu_vectors": 4,
+      "selected_rows": 12288,
+      "plan_hits": 11,
+      "submit_us": 5469,
+      "collect_us": 15207,
+      "gaps": 0,
+      "ivy_calls": 15,
+      "attn_calls": 24,
+      "attn_rows": 2976,
+      "kv_bytes": 1523712,
+      "kv_skipped": 4767744,
+      "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)",
+      "intervals_us": [
+        {
+          "selected": 12288,
+          "0": 66510,
+          "8192": 66006,
+          "12288": 65559,
+          "17408": 69212
+        }
+      ]
+    }
+  },
+  {
+    "hybrid": false,
+    "seconds": 16.326146063000124,
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 497,
+      "prompt_ms": 15538.377,
+      "prompt_per_token_ms": 31.26434004024145,
+      "prompt_per_second": 31.985322534007253,
+      "predicted_n": 13,
+      "predicted_ms": 783.833,
+      "predicted_per_token_ms": 65.31941666666667,
+      "predicted_per_second": 15.309383503884117
+    },
+    "reply": "Object 25 is a cube with six square faces.",
+    "native": {}
+  }
+]

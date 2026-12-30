@@ -3,6 +3,7 @@
 // HelixCore ggml ACCEL plugin for llama.cpp b13815. All ggml buffers remain on host.
 #include "ggml-backend-impl.h"
 #include "graphics.h"
+#include "ivy.h"
 #include "schedule.h"
 #include <math.h>
 #include <stdio.h>
@@ -37,7 +38,9 @@ struct hc {
     unsigned long long hits, vectors;
     const void *output_addr;
     int output_k, output_rows;
-    bool q8;
+    bool q8, ivy;
+    struct ivy_input input;
+    unsigned long long ivy_calls, attn_calls, attn_rows, kv_bytes, kv_skipped;
     size_t output_bytes;
     struct schedule plan;
     unsigned long long cpu_vectors;
@@ -93,7 +96,43 @@ static int decode_rows(const struct ggml_tensor *t) {
     return groups * 1024;
 }
 
+// Restrict attention to single-sequence, shared-mask prefill with equal K/V widths.
+static int attention_rows(const struct ggml_tensor *t) {
+    int share = setting("HELIX_ATTN_PERCENT", 0, 50);
+    if (!share || t->op != GGML_OP_FLASH_ATTN_EXT || t->type != GGML_TYPE_F32 || !ggml_is_contiguous(t))
+        return 0;
+    for (int i = 4; i < GGML_MAX_SRC; i++)
+        if (t->src[i])
+            return 0;
+    for (int i = 0; i < 4; i++) {
+        const struct ggml_tensor *a = t->src[i];
+        if (!a || a->type != (i ? GGML_TYPE_F16 : GGML_TYPE_F32) || a->ne[3] != 1 ||
+            a->nb[0] != (i ? 2 : 4) || a->nb[1] % (4 * a->nb[0]) || a->nb[1] > INT32_MAX)
+            return 0;
+    }
+    const struct ggml_tensor *q = t->src[0], *k = t->src[1], *v = t->src[2], *mask = t->src[3];
+    int64_t d = q->ne[0], n = q->ne[1], m = k->ne[1], heads = q->ne[2], kv = k->ne[2];
+    if ((d != 64 && d != 128) || n < 64 || n > 2048 || m < 4 || m > 2048 || m % 4 || heads < 1 ||
+        heads > 64 || kv < 1 || heads % kv || kv * m > 16384 || k->ne[0] != d || !ggml_are_same_shape(k, v) ||
+        mask->ne[0] != m || mask->ne[1] != n || mask->ne[2] != 1 || !ggml_is_contiguous(mask) ||
+        t->ne[0] != d || t->ne[1] != heads || t->ne[2] != n || t->ne[3] != 1 || t->op_params[1] ||
+        t->op_params[2] || t->op_params[4])
+        return 0;
+    int rows = n * share / 100;
+    if (rows < 1)
+        rows = 1;
+    if (rows * heads > 8192)
+        rows = 8192 / heads;
+    if (rows * heads * m > 4194304)
+        rows = 4194304 / (heads * m);
+    return rows;
+}
+
 static bool supports(ggml_backend_dev_t dev, const struct ggml_tensor *t) {
+    if (t->op == GGML_OP_FLASH_ATTN_EXT) {
+        ggml_backend_dev_t cpu = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
+        return attention_rows(t) && cpu && ggml_backend_dev_supports_op(cpu, t);
+    }
     if (t->op != GGML_OP_MUL_MAT || !t->src[0] || !t->src[1] || t->src[2] || t->src[3] ||
         t->op_params[1] != 0)
         return false;
@@ -161,7 +200,8 @@ static bool execute_tail(struct hc *h, struct ggml_tensor *t, int first) {
     struct ggml_tensor *w = t->src[0], *x = t->src[1];
     struct execution *e = &h->exec[h->plan.count ? (h->vectors ? h->plan.next : h->plan.count - 1) : 0];
     int rows = w->ne[1] - first;
-    if (e->plan && (e->a->ne[1] != rows || memcmp(e->y->op_params, t->op_params, sizeof(t->op_params))))
+    if (e->plan &&
+        (e->a->ne[1] != rows || (!h->ivy && memcmp(e->y->op_params, t->op_params, sizeof(t->op_params)))))
         release_exec(h, e);
     if (!e->plan) {
         e->ctx = ggml_init((struct ggml_init_params){.mem_size = 65536, .no_alloc = true});
@@ -169,8 +209,14 @@ static bool execute_tail(struct hc *h, struct ggml_tensor *t, int first) {
             return false;
         e->a = ggml_new_tensor_2d(e->ctx, w->type, w->ne[0], rows);
         e->b = ggml_new_tensor_2d(e->ctx, x->type, x->ne[0], 1);
-        e->y = ggml_mul_mat(e->ctx, e->a, e->b);
-        memcpy(e->y->op_params, t->op_params, sizeof(t->op_params));
+        if (h->ivy) {
+            struct ggml_tensor *args[] = {e->a};
+            e->y = ggml_custom_4d(e->ctx, GGML_TYPE_F32, rows, 1, 1, 1, args, 1, ivy_tail, GGML_N_TASKS_MAX,
+                                  &h->input);
+        } else {
+            e->y = ggml_mul_mat(e->ctx, e->a, e->b);
+            memcpy(e->y->op_params, t->op_params, sizeof(t->op_params));
+        }
         struct ggml_cgraph *graph = ggml_new_graph_custom(e->ctx, 16, false);
         ggml_build_forward_expand(graph, e->y);
         e->plan = ggml_backend_graph_plan_create(h->cpu, graph);
@@ -182,6 +228,10 @@ static bool execute_tail(struct hc *h, struct ggml_tensor *t, int first) {
     e->a->data = (char *)w->data + first * w->nb[1];
     e->b->data = x->data;
     e->y->data = (float *)t->data + first;
+    if (h->ivy) {
+        atomic_store_explicit(&h->input.next_row, 0, memory_order_relaxed);
+        h->ivy_calls++;
+    }
     return ggml_backend_graph_plan_compute(h->cpu, e->plan) == GGML_STATUS_SUCCESS;
 }
 
@@ -288,7 +338,7 @@ static bool pack_output(struct hc *h, const struct ggml_tensor *w, int rows) {
 
 // Mirror ggml's Q8_K or Q8_0 activation grid before combining GPU and CPU
 // logits. This avoids giving one part of the vocabulary different inputs.
-static void round_input(float *dst, const float *src, int k, bool q8) {
+static bool round_input(float *dst, const float *src, int k, bool q8, struct ivy_input *input) {
     int block = q8 ? 32 : 256;
     for (int i = 0; i < k; i += block) {
         float peak = 0;
@@ -299,9 +349,25 @@ static void round_input(float *dst, const float *src, int k, bool q8) {
             peak = -fabsf(peak);
         float inv = peak ? -127.f / peak : 1.f;
         float scale = q8 ? ggml_fp16_to_fp32(ggml_fp32_to_fp16(-peak / 127.f)) : 1.f / inv;
-        for (int j = i; j < i + block; j++)
-            dst[j] = nearbyintf(src[j] * inv) * scale;
+        if (input)
+            input->scales[i / block] = scale;
+        int sum = 0;
+        for (int j = i; j < i + block; j++) {
+            float code = nearbyintf(src[j] * inv);
+            dst[j] = code * scale;
+            if (input) {
+                if (!(code >= -127 && code <= 127))
+                    return false;
+                input->codes[j] = (int8_t)code;
+                sum += (int)code;
+                if ((j & 15) == 15) {
+                    input->sums[j / 16] = sum;
+                    sum = 0;
+                }
+            }
+        }
     }
+    return true;
 }
 
 static uint64_t now_ns(void) {
@@ -344,6 +410,9 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
             fprintf(stderr, "\n");
         }
     }
+    float rounded[8192];
+    if ((rows || h->ivy) && !round_input(rounded, x->data, h->output_k, h->q8, h->ivy ? &h->input : NULL))
+        return false;
     if (!rows) {
         if (!execute_tail(h, t, 0))
             return false;
@@ -351,8 +420,6 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
         h->cpu_rows += w->ne[1];
         return true;
     }
-    float rounded[8192];
-    round_input(rounded, x->data, h->output_k, h->q8);
     if (!gl_vector_submit(h->gl, rounded, rows))
         return false;
     h->submit_ns += now_ns() - start;
@@ -427,6 +494,49 @@ static bool multiply(struct hc *h, struct ggml_tensor *t) {
     return true;
 }
 
+// The output is [depth, heads, query, 1], so a query prefix is contiguous.
+static enum ggml_status attention_cpu(struct hc *h, struct ggml_tensor *t, int skip) {
+    if (!h->scratch)
+        h->scratch = ggml_init((struct ggml_init_params){.mem_size = 65536, .no_alloc = true});
+    if (!h->scratch)
+        return GGML_STATUS_ALLOC_FAILED;
+    ggml_reset(h->scratch);
+    struct ggml_tensor out = *t, q = *t->src[0], mask = *t->src[3];
+    q.ne[1] -= skip;
+    mask.ne[1] -= skip;
+    out.ne[2] -= skip;
+    q.data = (char *)q.data + skip * q.nb[1];
+    mask.data = (char *)mask.data + skip * mask.nb[1];
+    out.data = (char *)out.data + skip * out.nb[2];
+    out.src[0] = &q;
+    out.src[3] = &mask;
+    struct ggml_cgraph *graph = ggml_new_graph_custom(h->scratch, 16, false);
+    ggml_graph_add_node(graph, &out);
+    return ggml_backend_graph_compute(h->cpu, graph);
+}
+
+static bool attention_split(struct hc *h, struct ggml_tensor *t) {
+    int rows = attention_rows(t), keys = 0;
+    if (!h->gl)
+        h->gl = gl_start();
+    if (!rows || !h->gl || !gl_attn_submit(h->gl, t, rows, &keys))
+        return false;
+    if (attention_cpu(h, t, rows) != GGML_STATUS_SUCCESS ||
+        !gl_attn_collect(h->gl, t->data, t->ne[0], rows * t->ne[1]))
+        return false;
+    for (int i = 0; i < rows * t->ne[0] * t->ne[1]; i++)
+        if (!isfinite(((float *)t->data)[i]))
+            return false;
+    const struct ggml_tensor *k = t->src[1];
+    size_t stride = 2 * sizeof(ggml_fp16_t) * k->ne[0] * k->ne[2];
+    h->kv_bytes += keys * stride;
+    h->kv_skipped += (k->ne[1] - keys) * stride;
+    h->attn_calls++;
+    h->attn_rows += rows;
+    h->plan.previous = 0;
+    return true;
+}
+
 static enum ggml_status dispatch(ggml_backend_t backend, struct ggml_cgraph *graph) {
     struct hc *h = backend->context;
     for (int i = 0; i < ggml_graph_n_nodes(graph); i++) {
@@ -438,14 +548,17 @@ static enum ggml_status dispatch(ggml_backend_t backend, struct ggml_cgraph *gra
             continue;
         if (!supports(backend->device, t) || !t->data || !t->src[0]->data || !t->src[1]->data)
             return GGML_STATUS_FAILED;
-        if (!h->disabled && multiply(h, t))
+        bool attn = t->op == GGML_OP_FLASH_ATTN_EXT;
+        if (attn && (!t->src[2]->data || !t->src[3]->data))
+            return GGML_STATUS_FAILED;
+        if (!h->disabled && (attn ? attention_split(h, t) : multiply(h, t)))
             continue;
         if (!h->disabled) {
             fprintf(stderr, "helixcore: GPU unavailable or invalid result, retrying on CPU\n");
             h->disabled = true;
             h->retries++;
         }
-        enum ggml_status status = cpu_part(h, t, 0, t->data);
+        enum ggml_status status = attn ? attention_cpu(h, t, 0) : cpu_part(h, t, 0, t->data);
         if (status != GGML_STATUS_SUCCESS)
             return status;
     }
@@ -463,10 +576,12 @@ static void destroy(ggml_backend_t backend) {
     fprintf(stderr,
             "helixcore: matmuls=%llu gpu_rows=%llu cpu_rows=%llu retries=%llu cache_hits=%llu "
             "cache_bytes=%zu vectors=%llu cpu_vectors=%llu selected_rows=%d plan_hits=%llu submit_us=%llu "
-            "collect_us=%llu gaps=%llu\n",
+            "collect_us=%llu gaps=%llu ivy_calls=%llu attn_calls=%llu attn_rows=%llu kv_bytes=%llu "
+            "kv_skipped=%llu\n",
             h->calls, h->gpu_rows, h->cpu_rows, h->retries, h->hits, h->used, h->vectors, h->cpu_vectors,
             h->plan.count ? h->plan.rows[h->plan.best] : h->output_rows, h->reuses, h->submit_ns / 1000,
-            h->collect_ns / 1000, (unsigned long long)h->plan.gaps);
+            h->collect_ns / 1000, (unsigned long long)h->plan.gaps, h->ivy_calls, h->attn_calls, h->attn_rows,
+            h->kv_bytes, h->kv_skipped);
     for (int i = 0; i < 4; i++)
         release_exec(h, &h->exec[i]);
     for (int i = 0; i < h->count; i++)
@@ -515,6 +630,8 @@ static ggml_backend_t init(ggml_backend_dev_t dev, const char *params) {
         return NULL;
     }
     ggml_backend_dev_t cpu = ggml_backend_get_device(h->cpu);
+    atomic_init(&h->input.next_row, 0);
+    h->ivy = setting("HELIX_IVY", 0, 1) && ivy_available();
     h->threads = (ggml_backend_set_n_threads_t)ggml_backend_reg_get_proc_address(
         cpu->reg, "ggml_backend_set_n_threads");
     const char *cache = getenv("HELIX_CACHE_MB");

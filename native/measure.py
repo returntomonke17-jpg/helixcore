@@ -40,7 +40,8 @@ def sample(pid):
 
 def measure(args):
     client = ChatServer(args.model, server=args.server, native=args.native, threads=args.threads,
-                        port=args.port, context=2048, decode_percent=args.percent, adaptive=args.adaptive)
+                        port=args.port, context=2048, decode_percent=args.percent, adaptive=args.adaptive,
+                        ivy=args.ivy, attention_percent=args.attention_percent)
     if not args.native:
         client.env.pop("GGML_BACKEND_PATH", None)
     times, peaks, replies = [], {}, []
@@ -88,9 +89,14 @@ def measure(args):
     if args.percent and (not gpu or total < args.repeats * (args.tokens - 1)
                          or client.stats.get("retries") or (args.adaptive and total == gpu)):
         raise RuntimeError(f"Insufficient GPU work or CPU retry: {client.stats}")
+    if args.ivy and not client.stats.get("ivy_calls"):
+        raise RuntimeError("Ivy Bridge kernel was not used")
+    if args.attention_percent and not client.stats.get("attn_calls"):
+        raise RuntimeError("No eligible attention operations")
     if "VmHWM" not in peaks:
         raise RuntimeError("No process memory samples")
     return dict(model=Path(args.model).name, percent=args.percent, adaptive=args.adaptive,
+                ivy=args.ivy, attention_percent=args.attention_percent,
                 threads=args.threads, tokens=args.tokens, timing_only=args.timing_only,
                 samples=times, median_ts=statistics.median(t["decode_ts"] for t in times),
                 cold_seconds=cold_s, peaks_kib=peaks, final_kib=steady, native=client.stats,
@@ -105,6 +111,8 @@ if __name__ == "__main__":
     p.add_argument("--percent", type=int, default=0)
     p.add_argument("--timing-only", action="store_true",
                    help="Skip background polling and read Linux peak RSS after the last response")
+    p.add_argument("--ivy", action="store_true")
+    p.add_argument("--attention-percent", type=int, default=0)
     p.add_argument("--adaptive", action="store_true")
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--tokens", type=int, default=32)

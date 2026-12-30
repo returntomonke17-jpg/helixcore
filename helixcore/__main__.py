@@ -33,6 +33,10 @@ def main():
         chat.add_argument("--gpu-percent", type=int, default=12)
         chat.add_argument("--decode-percent", type=int, default=0,
                           help="GPU percentage for static Q6_K or Q8_0 vocabulary projection (0 disables)")
+        chat.add_argument("--ivy", action="store_true",
+                          help="Use experimental Ivy Bridge SIMD kernels for the CPU decode rows")
+        chat.add_argument("--attention-percent", type=int, default=0,
+                          help="GPU share of eligible masked prompt attention queries (0..50)")
         chat.add_argument("--adaptive", action="store_true",
                           help="Time CPU and hybrid projections up to --decode-percent")
         chat.add_argument("--min-batch", type=int, default=128)

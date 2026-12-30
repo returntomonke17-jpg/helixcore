@@ -1,0 +1,84 @@
+cpu
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | CPU        |       4 |   1 |           pp128 |         33.28 ± 0.41 |
+build: 68ce80193 (13815)
+attention
+helixcore: renderer=Mesa Intel(R) HD Graphics 4000 (IVB GT2)
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | HelixCore  |   0 |       4 |   1 |           pp128 |         32.90 ± 0.28 |
+helixcore: matmuls=0 gpu_rows=0 cpu_rows=0 retries=0 cache_hits=0 cache_bytes=0 vectors=0 cpu_vectors=0 selected_rows=0 plan_hits=0 submit_us=0 collect_us=0 gaps=0 ivy_calls=0 attn_calls=72 attn_rows=2304 kv_bytes=1179648 kv_skipped=8257536
+build: 68ce80193 (13815)
+attention
+helixcore: renderer=Mesa Intel(R) HD Graphics 4000 (IVB GT2)
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | HelixCore  |   0 |       4 |   1 |           pp128 |         32.75 ± 0.28 |
+helixcore: matmuls=0 gpu_rows=0 cpu_rows=0 retries=0 cache_hits=0 cache_bytes=0 vectors=0 cpu_vectors=0 selected_rows=0 plan_hits=0 submit_us=0 collect_us=0 gaps=0 ivy_calls=0 attn_calls=72 attn_rows=2304 kv_bytes=1179648 kv_skipped=8257536
+build: 68ce80193 (13815)
+cpu
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | CPU        |       4 |   1 |           pp128 |         31.82 ± 0.30 |
+build: 68ce80193 (13815)
+cpu
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | CPU        |       4 |            tg24 |         17.17 ± 0.02 |
+build: 68ce80193 (13815)
+old
+helixcore: renderer=Mesa Intel(R) HD Graphics 4000 (IVB GT2)
+helixcore: vector k=896 rows=151936 gpu=17408
+helixcore: interval selected=12288 medians_us 0=60896 8192=60683 12288=59135 17408=63858
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | HelixCore  |   0 |       4 |            tg24 |         16.90 ± 0.38 |
+helixcore: matmuls=46 gpu_rows=573440 cpu_rows=6871424 retries=0 cache_hits=48 cache_bytes=16572416 vectors=46 cpu_vectors=3 selected_rows=12288 plan_hits=45 submit_us=17401 collect_us=17626 gaps=0
+build: 68ce80193 (13815)
+ivy
+helixcore: renderer=Mesa Intel(R) HD Graphics 4000 (IVB GT2)
+helixcore: vector k=896 rows=151936 gpu=17408
+helixcore: interval selected=12288 medians_us 0=60696 8192=60375 12288=58743 17408=63880
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | HelixCore  |   0 |       4 |            tg24 |         16.95 ± 0.58 |
+helixcore: matmuls=46 gpu_rows=573440 cpu_rows=6871424 retries=0 cache_hits=48 cache_bytes=16572416 vectors=46 cpu_vectors=3 selected_rows=12288 plan_hits=45 submit_us=16227 collect_us=18091 gaps=0 ivy_calls=49 attn_calls=0 attn_rows=0 kv_bytes=0 kv_skipped=0
+build: 68ce80193 (13815)
+ivy
+helixcore: renderer=Mesa Intel(R) HD Graphics 4000 (IVB GT2)
+helixcore: vector k=896 rows=151936 gpu=17408
+helixcore: interval selected=12288 medians_us 0=59459 8192=59294 12288=58819 17408=63191
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | HelixCore  |   0 |       4 |            tg24 |         17.02 ± 0.21 |
+helixcore: matmuls=46 gpu_rows=573440 cpu_rows=6871424 retries=0 cache_hits=48 cache_bytes=16572416 vectors=46 cpu_vectors=3 selected_rows=12288 plan_hits=45 submit_us=16502 collect_us=18439 gaps=0 ivy_calls=49 attn_calls=0 attn_rows=0 kv_bytes=0 kv_skipped=0
+build: 68ce80193 (13815)
+old
+helixcore: renderer=Mesa Intel(R) HD Graphics 4000 (IVB GT2)
+helixcore: vector k=896 rows=151936 gpu=17408
+helixcore: interval selected=0 medians_us 0=60761 8192=60509 12288=60643 17408=63840
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | HelixCore  |   0 |       4 |            tg24 |         16.02 ± 0.87 |
+helixcore: matmuls=10 gpu_rows=131072 cpu_rows=7313792 retries=0 cache_hits=48 cache_bytes=16572416 vectors=10 cpu_vectors=39 selected_rows=0 plan_hits=45 submit_us=4107 collect_us=15765 gaps=0
+build: 68ce80193 (13815)
+cpu
+| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | CPU        |       4 |            tg24 |         16.94 ± 0.17 |
+build: 68ce80193 (13815)
+cpu
+| qwen2 1.5B Q4_K - Medium       | 934.69 MiB |     1.54 B | CPU        |       4 |            tg24 |          8.10 ± 0.00 |
+build: 68ce80193 (13815)
+old
+helixcore: renderer=Mesa Intel(R) HD Graphics 4000 (IVB GT2)
+helixcore: vector k=1536 rows=151936 gpu=17408
+helixcore: interval selected=8192 medians_us 0=125731 8192=124727 12288=125093 17408=127539
+| qwen2 1.5B Q4_K - Medium       | 934.69 MiB |     1.54 B | HelixCore  |   0 |       4 |            tg24 |          7.77 ± 0.23 |
+helixcore: matmuls=46 gpu_rows=425984 cpu_rows=7018880 retries=0 cache_hits=48 cache_bytes=26738688 vectors=46 cpu_vectors=3 selected_rows=8192 plan_hits=45 submit_us=17730 collect_us=9142 gaps=0
+build: 68ce80193 (13815)
+ivy
+helixcore: renderer=Mesa Intel(R) HD Graphics 4000 (IVB GT2)
+helixcore: vector k=1536 rows=151936 gpu=17408
+helixcore: interval selected=12288 medians_us 0=127885 8192=124612 12288=124105 17408=129650
+| qwen2 1.5B Q4_K - Medium       | 934.69 MiB |     1.54 B | HelixCore  |   0 |       4 |            tg24 |          7.99 ± 0.07 |
+helixcore: matmuls=46 gpu_rows=573440 cpu_rows=6871424 retries=0 cache_hits=48 cache_bytes=26738688 vectors=46 cpu_vectors=3 selected_rows=12288 plan_hits=45 submit_us=18137 collect_us=13390 gaps=0 ivy_calls=49 attn_calls=0 attn_rows=0 kv_bytes=0 kv_skipped=0
+build: 68ce80193 (13815)
+ivy
+helixcore: renderer=Mesa Intel(R) HD Graphics 4000 (IVB GT2)
+helixcore: vector k=1536 rows=151936 gpu=17408
+helixcore: interval selected=12288 medians_us 0=127327 8192=126546 12288=125441 17408=132311
+| qwen2 1.5B Q4_K - Medium       | 934.69 MiB |     1.54 B | HelixCore  |   0 |       4 |            tg24 |          7.91 ± 0.08 |
+helixcore: matmuls=46 gpu_rows=573440 cpu_rows=6871424 retries=0 cache_hits=48 cache_bytes=26738688 vectors=46 cpu_vectors=3 selected_rows=12288 plan_hits=45 submit_us=18113 collect_us=14959 gaps=0 ivy_calls=49 attn_calls=0 attn_rows=0 kv_bytes=0 kv_skipped=0
+build: 68ce80193 (13815)
+old
+helixcore: renderer=Mesa Intel(R) HD Graphics 4000 (IVB GT2)
+helixcore: vector k=1536 rows=151936 gpu=17408
+helixcore: interval selected=12288 medians_us 0=126587 8192=125993 12288=125120 17408=127372
+| qwen2 1.5B Q4_K - Medium       | 934.69 MiB |     1.54 B | HelixCore  |   0 |       4 |            tg24 |          7.92 ± 0.04 |
+helixcore: matmuls=46 gpu_rows=573440 cpu_rows=6871424 retries=0 cache_hits=48 cache_bytes=26738688 vectors=46 cpu_vectors=3 selected_rows=12288 plan_hits=45 submit_us=17805 collect_us=10742 gaps=0
+build: 68ce80193 (13815)
+cpu
+| qwen2 1.5B Q4_K - Medium       | 934.69 MiB |     1.54 B | CPU        |       4 |            tg24 |          7.89 ± 0.01 |
+build: 68ce80193 (13815)

@@ -1,4 +1,4 @@
-# HelixCore 0.8
+# HelixCore 0.9
 
 **Local AI inference for older laptops with integrated graphics.**
 
@@ -27,13 +27,19 @@ multiplications between the CPU and the iGPU. We've tested text generation,
 embeddings and a vision-language request on the HD 4000. Single-token decoding
 uses the CPU by default. The plugin requires llama.cpp b13815.
 
-[Adaptive token generation](benchmarks/execution.md) reuses CPU plans,
-queues GPU readback alongside CPU work and selects a split using the
-interval between tokens. Try `--decode-percent 12 --adaptive` with a Q6_K
-or Q8_0 output tensor. On the T431s, generation-only throughput averaged
-0.6% above CPU on Qwen2.5 1.5B and 1.5% above on 0.5B. Neither model
-consistently beat CPU in chat. [Earlier benchmarks](benchmarks/adaptive.md)
-cover the 0.7 scheduler and GPU weight packing.
+**A 7B model runs on the T431s.** With Qwen2.5-7B-Instruct Q4_K_M
+and a 2,048-token context, we measured 1.83 tokens/s and 4.51 GiB peak
+server RSS in the hybrid benchmark. CPU-only reached 1.82 tokens/s and
+4.27 GiB. The server showed no process swap in these short runs.
+
+[The Ivy Bridge benchmarks](benchmarks/ivy.md) compare the new SIMD
+kernels and GPU prompt attention against CPU-only and the
+[0.8 backend](benchmarks/execution.md). On 0.5B and 1.5B, decode averaged
+3.2% and 1.3% above the 0.8 reruns but remained slightly behind CPU-only.
+With a 497-token prompt on 0.5B, the combined path cut average request
+time from 16.36 to 15.90 seconds in two runs per mode.
+Both options are experimental. See the [native guide](native/README.md)
+for `--ivy`, `--adaptive` and `--attention-percent`.
 
 ## First run on a ThinkPad T431s
 

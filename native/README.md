@@ -61,6 +61,8 @@ and any tool probes. `helixcore chat-bench` also reports these statistics.
 |---|---|---:|---|
 | `--gpu-percent` | `HELIX_GPU_PERCENT` | 12 | Requested fraction of output channels, 1–95%, aligned to four and capped by staging space |
 | `--decode-percent` | `HELIX_DECODE_PERCENT` | 0 | Requested percentage of Q6_K or Q8_0 vocabulary rows on the GPU, 0–50% |
+| `--ivy` | `HELIX_IVY` | 0 | Use Ivy Bridge CPU kernels for eligible decode rows (requires a positive decode share) |
+| `--attention-percent` | `HELIX_ATTN_PERCENT` | 0 | GPU query share for supported masked prefill attention, 0–50% |
 | `--adaptive` | `HELIX_ADAPTIVE` | 0 | Probe CPU and hybrid splits up to the requested decode share (1 enables) |
 | `--min-batch` | `HELIX_MIN_BATCH` | 128 | Minimum prompt token columns per multiplication, 1–2048 |
 | Inherited | `HELIX_CACHE_MB` | 128 | MiB budget per backend for weight snapshots and texture payloads, 0–512 |
@@ -134,6 +136,62 @@ group, subject to texture limits and half the cache budget. A zero cache
 budget disables this path. The remaining half is reserved for prompt weights
 when decoding is enabled. The entire requested capacity stays cached even
 when a smaller split wins. Other output types stay on CPU at default thresholds.
+
+## Large-model example on the T431s
+
+The [tested 7B file](../benchmarks/ivy.md) is already on the test laptop
+as `.venv/chat/qwen7.gguf`. Use the launcher and paths from the Run section.
+
+```sh
+helixcore serve .venv/chat/qwen7.gguf --server "$BIN/llama-server" \
+  --threads 4 --context 2048 --native "$PLUGIN" --decode-percent 8 --adaptive --ivy
+```
+
+## Ivy Bridge CPU kernels
+
+Use `--ivy` together with `--decode-percent 8` to test the experimental
+Q6_K and Q8_0 dot products. The plugin checks SSSE3, SSE4.1, AVX, F16C
+and operating system vector state support at runtime. An unsupported
+CPU retains the standard ggml CPU path. No AVX2 instructions are required.
+
+The CPU workers take 256-row tiles from a shared counter. They read the
+original quantized weights directly, sharing one quantized activation
+vector across threads and the GPU upload. For Q6_K the CPU computes the
+offset correction from sums over groups of 16 activation codes. The
+`ivy_calls` count includes adaptive probes with all rows on CPU. For a
+stock CPU comparison omit the plugin entirely.
+
+## GPU attention for prompts
+
+The launcher enables llama.cpp flash attention when `--attention-percent`
+is nonzero. For direct llama.cpp use `-fa on` with `HELIX_ATTN_PERCENT`.
+To isolate attention from the prompt matrix and decode paths try
+
+```sh
+helixcore serve .venv/chat/qwen.gguf --native "$PLUGIN" --server "$BIN/llama-server" \
+  --threads 4 --min-batch 2048 --attention-percent 25
+```
+
+The native path accepts single-sequence `GGML_OP_FLASH_ATTN_EXT` with
+64- or 128-wide FP32 queries, matching FP16 keys and values, and a shared
+contiguous FP16 mask. It supports grouped-query attention. It requires
+64–2,048 queries, up to 2,048 keys in multiples of four, and no sinks,
+indexed rows, additional bias or soft cap. Other shapes and single-token
+attention stay with the host. This setting is independent of vocabulary
+offload and the prompt matrix threshold.
+
+The GPU computes a prefix of the queries while ggml CPU handles the rest.
+The shader uses each KV head across its query group. Only groups of four
+trailing keys masked to negative infinity for every GPU query are omitted
+from the upload. The score texture is limited to 4,194,304 FP32 elements.
+The prefix may be reduced to fit texture limits. Key and value uploads
+are per operation. `kv_bytes` and `kv_skipped` track submitted and omitted KV
+payloads, excluding queries, masks, scratch, readback and CPU memory traffic.
+`attn_calls` counts completed GPU operations and `attn_rows` sums the
+offloaded query positions across layers. Recoverable errors retry on CPU.
+
+See the [ThinkPad comparison](../benchmarks/ivy.md) before enabling either
+option. The Python attention implementation is separate.
 
 ## Model coverage
 

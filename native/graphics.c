@@ -8,6 +8,7 @@
 #include <string.h>
 #include <math.h>
 #include "graphics.h"
+#include "ggml.h"
 
 struct graphics {
     EGLDisplay display;
@@ -16,6 +17,8 @@ struct graphics {
     int width[6], height[6];
     GLuint vector_program, reduce_program, vector_tex[5], vector_fb[2];
     GLuint readback;
+    GLuint attn[3], atlas[7], attention_fb;
+    int aw[7], ah[7];
     int depth, groups;
 };
 
@@ -340,4 +343,119 @@ bool gl_vector_collect(struct graphics *g, float *out) {
     bool ok = data && glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
     return ok && !glGetError();
+}
+
+// Stage the selected queries and each KV head once. Keep the score matrix
+// on device and reuse it for all four-channel value fragments.
+static const char qk_shader[] =
+    "#version 330 core\n"
+    "uniform sampler2D q,k,mask; uniform float scale; uniform int heads,ratio,rows;"
+    "out vec4 result;"
+    "void main(){ int x=int(gl_FragCoord.x), y=int(gl_FragCoord.y);"
+    "int t=y/heads,h=y%heads; int m=textureSize(mask,0).x*4;"
+    "int b=h/ratio*m+4*x; vec4 sum=vec4(0);"
+    "for(int d=0;d<textureSize(q,0).x;d++){"
+    "vec4 a=texelFetch(q,ivec2(d,h*rows+t),0);"
+    "sum+=a*mat4(texelFetch(k,ivec2(d,b),0),texelFetch(k,ivec2(d,b+1),0),"
+    "texelFetch(k,ivec2(d,b+2),0),texelFetch(k,ivec2(d,b+3),0));}"
+    "result=sum*scale+texelFetch(mask,ivec2(x,t),0);}";
+static const char stats_shader[] = "#version 330 core\n"
+                                   "uniform sampler2D scores; out vec2 stats;"
+                                   "void main(){int y=int(gl_FragCoord.y),n=textureSize(scores,0).x;"
+                                   "vec4 mx=vec4(-3.402823e38);"
+                                   "for(int j=0;j<n;j++)mx=max(mx,texelFetch(scores,ivec2(j,y),0));"
+                                   "float p=max(max(mx.x,mx.y),max(mx.z,mx.w)); vec4 s=vec4(0);"
+                                   "for(int j=0;j<n;j++)s+=exp(texelFetch(scores,ivec2(j,y),0)-p);"
+                                   "stats=vec2(p,1./dot(s,vec4(1)));}";
+static const char av_shader[] =
+    "#version 330 core\n"
+    "uniform sampler2D scores,stats,v; uniform int heads,ratio; out vec4 result;"
+    "void main(){int x=int(gl_FragCoord.x), y=int(gl_FragCoord.y), n=textureSize(scores,0).x;"
+    "vec2 s=texelFetch(stats,ivec2(0,y),0).rg; int b=(y%heads)/ratio*n*4;"
+    "vec4 acc=vec4(0); for(int j=0;j<n;j++){"
+    "vec4 weights=exp(texelFetch(scores,ivec2(j,y),0)-s.x);"
+    "int i=b+4*j; acc+=mat4(texelFetch(v,ivec2(x,i),0),texelFetch(v,ivec2(x,i+1),0),"
+    "texelFetch(v,ivec2(x,i+2),0),texelFetch(v,ivec2(x,i+3),0))*weights;"
+    "}result=acc*s.y;}";
+
+bool gl_attn_submit(struct graphics *g, const struct ggml_tensor *t, int rows, int *keys) {
+    if (!bind_gl(g))
+        return false;
+    const struct ggml_tensor *q = t->src[0], *k = t->src[1];
+    int heads = q->ne[2], ratio = heads / k->ne[2], w = q->ne[0] / 4, n = k->ne[1], total = rows * heads;
+    // Causal prefill often masks most of the KV cache for this query prefix.
+    // Remove only complete groups of four that are -inf for every GPU row.
+    int needed = 0;
+    const ggml_fp16_t *mask = t->src[3]->data;
+    for (int r = 0; r < rows; r++) {
+        int end = n;
+        while (end > needed && mask[r * n + end - 1] == 0xfc00u)
+            --end;
+        if (end > needed)
+            needed = end;
+    }
+    if (!needed)
+        return false;
+    n = (needed + 3) & ~3;
+    *keys = n;
+    float scale;
+    memcpy(&scale, t->op_params, sizeof(scale));
+    if (!g->attention_fb) {
+        glGenFramebuffers(1, &g->attention_fb);
+        glGenTextures(7, g->atlas);
+        const char *shaders[] = {qk_shader, stats_shader, av_shader};
+        const char *names[] = {"q", "k", "v", "mask", "scores", "stats"};
+        for (int i = 0; i < 3; i++) {
+            GLuint p = g->attn[i] = make_program(shaders[i]);
+            if (!p)
+                return false;
+            glUseProgram(p);
+            for (int j = 0; j < 6; j++)
+                glUniform1i(glGetUniformLocation(p, names[j]), j);
+        }
+    }
+    int widths[] = {w, w, w, n / 4, n / 4, 1, w};
+    int heights[] = {total, n * k->ne[2], n * k->ne[2], rows, total, total, total};
+    for (int i = 0; i < 7; i++) {
+        glActiveTexture(GL_TEXTURE0 + i);
+        glBindTexture(GL_TEXTURE_2D, g->atlas[i]);
+        if (g->aw[i] != widths[i] || g->ah[i] != heights[i]) {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            GLenum format = i == 5 ? GL_RG32F : i >= 1 && i <= 3 ? GL_RGBA16F : GL_RGBA32F;
+            glTexImage2D(GL_TEXTURE_2D, 0, format, widths[i], heights[i], 0, GL_RGBA, GL_FLOAT, NULL);
+            g->aw[i] = widths[i];
+            g->ah[i] = heights[i];
+        }
+        if (i < 4) {
+            const struct ggml_tensor *a = t->src[i];
+            int nr = i == 0 || i == 3 ? rows : n;
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, a->nb[1] / (4 * a->nb[0]));
+            for (int h = 0; h < a->ne[2]; h++)
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, h * nr, widths[i], nr, GL_RGBA,
+                                i == 0 ? GL_FLOAT : GL_HALF_FLOAT, (const char *)a->data + h * a->nb[2]);
+        }
+    }
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, g->attention_fb);
+    for (int i = 0; i < 3; i++) {
+        GLuint p = g->attn[i];
+        glUseProgram(p);
+        glUniform1i(glGetUniformLocation(p, "heads"), heads);
+        glUniform1i(glGetUniformLocation(p, "ratio"), ratio);
+        glUniform1i(glGetUniformLocation(p, "rows"), rows);
+        glUniform1f(glGetUniformLocation(p, "scale"), scale);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g->atlas[i + 4], 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+            return false;
+        glViewport(0, 0, widths[i + 4], total);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+    glFlush();
+    return !glGetError();
+}
+
+bool gl_attn_collect(struct graphics *g, float *out, int depth, int rows) {
+    glReadPixels(0, 0, depth / 4, rows, GL_RGBA, GL_FLOAT, out);
+    return !glGetError();
 }

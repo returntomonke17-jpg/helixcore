@@ -14,3 +14,7 @@ void gl_detach(struct graphics *);
 bool gl_vector_init(struct graphics *, int k, int rows, const uint32_t *packed, const uint16_t *scales);
 bool gl_vector_submit(struct graphics *, const float *input, int rows);
 bool gl_vector_collect(struct graphics *, float *out);
+
+struct ggml_tensor;
+bool gl_attn_submit(struct graphics *, const struct ggml_tensor *, int rows, int *keys);
+bool gl_attn_collect(struct graphics *, float *out, int depth, int rows);

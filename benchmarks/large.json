@@ -1,0 +1,150 @@
+{
+  "cpu": {
+    "model": "qwen7.gguf",
+    "percent": 0,
+    "adaptive": false,
+    "ivy": false,
+    "attention_percent": 0,
+    "threads": 4,
+    "tokens": 24,
+    "timing_only": false,
+    "samples": [
+      {
+        "decode_ts": 1.823284709236824,
+        "prompt_ms": 14624.21,
+        "seconds": 27.242780847000176,
+        "prompt_tokens": 48
+      }
+    ],
+    "median_ts": 1.823284709236824,
+    "cold_seconds": 27.17944196099961,
+    "peaks_kib": {
+      "VmHWM": 4482288,
+      "VmRSS": 4482288,
+      "RssAnon": 187972,
+      "RssFile": 4294316,
+      "VmSwap": 0
+    },
+    "final_kib": {
+      "VmHWM": 4482288,
+      "VmRSS": 4482288,
+      "RssAnon": 187972,
+      "RssFile": 4294316,
+      "VmSwap": 0
+    },
+    "native": {},
+    "first_reply": "Creating a simple 3D mesh of a cube can be done using various 3D modeling software or programming languages that",
+    "consistent": true
+  },
+  "hybrid": {
+    "model": "qwen7.gguf",
+    "percent": 8,
+    "adaptive": true,
+    "ivy": true,
+    "attention_percent": 0,
+    "threads": 4,
+    "tokens": 24,
+    "timing_only": false,
+    "samples": [
+      {
+        "decode_ts": 1.8336817195725035,
+        "prompt_ms": 14719.043,
+        "seconds": 27.26521944199976,
+        "prompt_tokens": 48
+      }
+    ],
+    "median_ts": 1.8336817195725035,
+    "cold_seconds": 27.37685399899965,
+    "peaks_kib": {
+      "VmHWM": 4723888,
+      "VmRSS": 4658508,
+      "RssAnon": 201180,
+      "RssFile": 4457328,
+      "VmSwap": 0,
+      "i915_resident": 47084
+    },
+    "final_kib": {
+      "VmHWM": 4723888,
+      "VmRSS": 4658508,
+      "RssAnon": 201180,
+      "RssFile": 4457328,
+      "VmSwap": 0,
+      "i915_resident": 47028
+    },
+    "native": {
+      "matmuls": 47,
+      "gpu_rows": 388096,
+      "cpu_rows": 7215104,
+      "retries": 0,
+      "cache_hits": 49,
+      "cache_bytes": 40370176,
+      "vectors": 47,
+      "cpu_vectors": 3,
+      "selected_rows": 8192,
+      "plan_hits": 46,
+      "submit_us": 22777,
+      "collect_us": 2141,
+      "gaps": 1,
+      "ivy_calls": 50,
+      "attn_calls": 0,
+      "attn_rows": 0,
+      "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)",
+      "intervals_us": [
+        {
+          "selected": 8192,
+          "0": 549657,
+          "5120": 544886,
+          "8192": 541185,
+          "11264": 548595
+        }
+      ]
+    },
+    "first_reply": "Creating a simple 3D mesh of a cube can be done using various 3D modeling software or programming languages that",
+    "consistent": true
+  },
+  "completion": {
+    "prompt": "How many vertices, edges and faces does a cube have? Answer in one short sentence.",
+    "reply": "A cube has 8 vertices, 12 edges, and 6 faces.",
+    "finish": "stop",
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 47,
+      "prompt_ms": 14466.486,
+      "prompt_per_token_ms": 307.79757446808514,
+      "prompt_per_second": 3.2488884999439396,
+      "predicted_n": 18,
+      "predicted_ms": 9106.199,
+      "predicted_per_token_ms": 535.6587647058824,
+      "predicted_per_second": 1.866860146588055
+    },
+    "memory_kib": {
+      "VmHWM": 4909472,
+      "VmRSS": 4843924,
+      "RssAnon": 200940,
+      "RssFile": 4642984,
+      "VmSwap": 0,
+      "i915_resident": 47028
+    },
+    "native": {
+      "matmuls": 20,
+      "gpu_rows": 225280,
+      "cpu_rows": 2816000,
+      "retries": 0,
+      "cache_hits": 19,
+      "cache_bytes": 40370176,
+      "vectors": 20,
+      "cpu_vectors": 0,
+      "selected_rows": 11264,
+      "plan_hits": 19,
+      "submit_us": 9092,
+      "collect_us": 1126,
+      "gaps": 0,
+      "ivy_calls": 20,
+      "attn_calls": 0,
+      "attn_rows": 0,
+      "kv_bytes": 0,
+      "kv_skipped": 0,
+      "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"
+    }
+  }
+}

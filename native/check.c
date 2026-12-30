@@ -134,6 +134,48 @@ static void vector_test(ggml_backend_t backend) {
     ggml_free(ctx);
 }
 
+static void attention_test(ggml_backend_t backend, int d) {
+    enum { N = 128, M = 256, H = 4, KV = 2 };
+    struct ggml_context *ctx = ggml_init((struct ggml_init_params){.mem_size = 4 * 1024 * 1024});
+    struct ggml_tensor *q = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, d, N, H);
+    struct ggml_tensor *k = ggml_new_tensor_3d(ctx, GGML_TYPE_F16, d, M, KV);
+    struct ggml_tensor *v = ggml_new_tensor_3d(ctx, GGML_TYPE_F16, d, M, KV);
+    struct ggml_tensor *mask = ggml_new_tensor_2d(ctx, GGML_TYPE_F16, M, N);
+    for (int i = 0; i < d * N * H; i++)
+        ((float *)q->data)[i] = rand() / (float)RAND_MAX - 0.5f;
+    for (int i = 0; i < d * M * KV; i++) {
+        ((ggml_fp16_t *)k->data)[i] = ggml_fp32_to_fp16(rand() / (float)RAND_MAX - 0.5f);
+        ((ggml_fp16_t *)v->data)[i] = ggml_fp32_to_fp16(rand() / (float)RAND_MAX - 0.5f);
+    }
+    for (int i = 0; i < N * M; i++)
+        ((ggml_fp16_t *)mask->data)[i] = ggml_fp32_to_fp16(i % M > i / M ? -INFINITY : 0);
+    float scale = 1.f / sqrtf(d);
+    CHECK(!ggml_backend_supports_op(backend, ggml_flash_attn_ext(ctx, q, k, v, mask, scale, 1, 0)));
+    struct ggml_tensor *y = ggml_flash_attn_ext(ctx, q, k, v, mask, scale, 0, 0);
+    CHECK(ggml_backend_supports_op(backend, y));
+    struct ggml_cgraph *graph = ggml_new_graph_custom(ctx, 16, false);
+    ggml_build_forward_expand(graph, y);
+    ggml_backend_t cpu = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_CPU, NULL);
+    CHECK(cpu && ggml_backend_graph_compute(cpu, graph) == GGML_STATUS_SUCCESS);
+    float *host = malloc(ggml_nbytes(y));
+    CHECK(host);
+    memcpy(host, y->data, ggml_nbytes(y));
+    memset(y->data, 0, ggml_nbytes(y));
+    CHECK(ggml_backend_graph_compute(backend, graph) == GGML_STATUS_SUCCESS);
+    float maxerr = 0;
+    for (int i = 0; i < d * N * H; i++) {
+        float err = fabsf(host[i] - ((float *)y->data)[i]);
+        CHECK(isfinite(err));
+        if (err > maxerr)
+            maxerr = err;
+    }
+    fprintf(stderr, "helixcore: attention d=%d max_error=%g\n", d, maxerr);
+    CHECK(maxerr < 0.001f);
+    free(host);
+    ggml_backend_free(cpu);
+    ggml_free(ctx);
+}
+
 int main(int argc, char **argv) {
     struct schedule clock_test = {0};
     schedule_init(&clock_test, 1024);
@@ -177,6 +219,10 @@ int main(int argc, char **argv) {
     if (!getenv("HELIX_VECTOR_TEST_ONLY"))
         for (size_t i = 0; i < sizeof(types) / sizeof(*types); i++)
             test(backend, types[i], 33 + i % 4);
+    if (getenv("HELIX_TEST_ATTN")) {
+        attention_test(backend, 64);
+        attention_test(backend, 128);
+    }
     vector_test(backend);
     ggml_backend_free(backend);
     ggml_quantize_free();

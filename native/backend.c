@@ -21,7 +21,16 @@ struct saved_weight {
     unsigned texture;
 };
 
+struct execution {
+    struct ggml_context *ctx;
+    struct ggml_tensor *a, *b, *y;
+    ggml_backend_graph_plan_t plan;
+};
+
 struct hc {
+    struct execution exec[4];
+    int n_threads;
+    unsigned long long reuses, submit_ns, collect_ns;
     struct saved_weight cache[512];
     size_t used, limit;
     int count;
@@ -136,6 +145,44 @@ static enum ggml_status cpu_part(struct hc *h, struct ggml_tensor *t, int first,
     ggml_build_forward_expand(graph, y);
     enum ggml_status status = ggml_backend_graph_compute(h->cpu, graph);
     return status;
+}
+
+// Retain both the ggml graph and its work buffer. Plans reference the original
+// tensors, so rebind all three data pointers on every execution.
+static void release_exec(struct hc *h, struct execution *e) {
+    if (e->plan)
+        ggml_backend_graph_plan_free(h->cpu, e->plan);
+    if (e->ctx)
+        ggml_free(e->ctx);
+    *e = (struct execution){0};
+}
+
+static bool execute_tail(struct hc *h, struct ggml_tensor *t, int first) {
+    struct ggml_tensor *w = t->src[0], *x = t->src[1];
+    struct execution *e = &h->exec[h->plan.count ? (h->vectors ? h->plan.next : h->plan.count - 1) : 0];
+    int rows = w->ne[1] - first;
+    if (e->plan && (e->a->ne[1] != rows || memcmp(e->y->op_params, t->op_params, sizeof(t->op_params))))
+        release_exec(h, e);
+    if (!e->plan) {
+        e->ctx = ggml_init((struct ggml_init_params){.mem_size = 65536, .no_alloc = true});
+        if (!e->ctx)
+            return false;
+        e->a = ggml_new_tensor_2d(e->ctx, w->type, w->ne[0], rows);
+        e->b = ggml_new_tensor_2d(e->ctx, x->type, x->ne[0], 1);
+        e->y = ggml_mul_mat(e->ctx, e->a, e->b);
+        memcpy(e->y->op_params, t->op_params, sizeof(t->op_params));
+        struct ggml_cgraph *graph = ggml_new_graph_custom(e->ctx, 16, false);
+        ggml_build_forward_expand(graph, e->y);
+        e->plan = ggml_backend_graph_plan_create(h->cpu, graph);
+        if (!e->plan)
+            return false;
+    } else {
+        h->reuses++;
+    }
+    e->a->data = (char *)w->data + first * w->nb[1];
+    e->b->data = x->data;
+    e->y->data = (float *)t->data + first;
+    return ggml_backend_graph_plan_compute(h->cpu, e->plan) == GGML_STATUS_SUCCESS;
 }
 
 // Compare exact source bytes, not just addresses. A reloaded or edited model
@@ -263,16 +310,6 @@ static uint64_t now_ns(void) {
     return (uint64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
 }
 
-static void record_projection(struct schedule *plan, uint64_t start) {
-    schedule_record(plan, now_ns() - start);
-    if (plan->held == 96) {
-        fprintf(stderr, "helixcore: projection selected=%d medians_us", plan->rows[plan->best]);
-        for (int i = 0; i < plan->count; i++)
-            fprintf(stderr, " %d=%llu", plan->rows[i], (unsigned long long)(median3(plan->times[i]) / 1000));
-        fprintf(stderr, "\n");
-    }
-}
-
 static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
     const struct ggml_tensor *w = t->src[0], *x = t->src[1];
     if (!h->gl)
@@ -295,14 +332,21 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
     } else
         h->hits++;
     struct schedule *plan = &h->plan;
-    bool tuning = plan->count && h->vectors;
-    if (tuning)
-        rows = plan->rows[plan->next];
-    uint64_t start = tuning ? now_ns() : 0;
+    uint64_t start = now_ns();
+    if (plan->count && h->vectors) {
+        int before = plan->held;
+        rows = schedule_begin(plan, start);
+        if (!before && plan->held) {
+            fprintf(stderr, "helixcore: interval selected=%d medians_us", rows);
+            for (int i = 0; i < plan->count; i++)
+                fprintf(stderr, " %d=%llu", plan->rows[i],
+                        (unsigned long long)(median3(plan->times[i]) / 1000));
+            fprintf(stderr, "\n");
+        }
+    }
     if (!rows) {
-        if (cpu_part(h, t, 0, t->data) != GGML_STATUS_SUCCESS)
+        if (!execute_tail(h, t, 0))
             return false;
-        record_projection(plan, start);
         h->cpu_vectors++;
         h->cpu_rows += w->ne[1];
         return true;
@@ -311,14 +355,17 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
     round_input(rounded, x->data, h->output_k, h->q8);
     if (!gl_vector_submit(h->gl, rounded, rows))
         return false;
+    h->submit_ns += now_ns() - start;
     float *out = t->data;
-    if (cpu_part(h, t, rows, out + rows) != GGML_STATUS_SUCCESS || !gl_vector_collect(h->gl, out))
+    if (!execute_tail(h, t, rows))
         return false;
+    uint64_t wait = now_ns();
+    if (!gl_vector_collect(h->gl, out))
+        return false;
+    h->collect_ns += now_ns() - wait;
     for (int i = 0; i < rows; i++)
         if (!isfinite(out[i]))
             return false;
-    if (tuning)
-        record_projection(plan, start);
     if (!h->vectors)
         fprintf(stderr, "helixcore: vector k=%d rows=%lld gpu=%d\n", h->output_k, (long long)w->ne[1], rows);
     h->calls++;
@@ -334,6 +381,7 @@ static bool multiply(struct hc *h, struct ggml_tensor *t) {
     int rows = decode_rows(t);
     if (rows)
         return vector_product(h, t, rows);
+    h->plan.previous = 0;
     int split = (m * setting("HELIX_GPU_PERCENT", 12, 95) / 100) / 4 * 4;
     if (split < 4)
         split = 4;
@@ -414,9 +462,13 @@ static void destroy(ggml_backend_t backend) {
     struct hc *h = backend->context;
     fprintf(stderr,
             "helixcore: matmuls=%llu gpu_rows=%llu cpu_rows=%llu retries=%llu cache_hits=%llu "
-            "cache_bytes=%zu vectors=%llu cpu_vectors=%llu selected_rows=%d\n",
+            "cache_bytes=%zu vectors=%llu cpu_vectors=%llu selected_rows=%d plan_hits=%llu submit_us=%llu "
+            "collect_us=%llu gaps=%llu\n",
             h->calls, h->gpu_rows, h->cpu_rows, h->retries, h->hits, h->used, h->vectors, h->cpu_vectors,
-            h->plan.count ? h->plan.rows[h->plan.best] : h->output_rows);
+            h->plan.count ? h->plan.rows[h->plan.best] : h->output_rows, h->reuses, h->submit_ns / 1000,
+            h->collect_ns / 1000, (unsigned long long)h->plan.gaps);
+    for (int i = 0; i < 4; i++)
+        release_exec(h, &h->exec[i]);
     for (int i = 0; i < h->count; i++)
         free(h->cache[i].snapshot);
     if (h->scratch)
@@ -444,8 +496,12 @@ static void props(ggml_backend_dev_t d, struct ggml_backend_dev_props *p) {
 
 static void set_threads(ggml_backend_t b, int n) {
     struct hc *h = b->context;
-    if (h->threads)
+    if (h->threads && h->n_threads != n) {
+        for (int i = 0; i < 4; i++)
+            release_exec(h, &h->exec[i]);
+        h->n_threads = n;
         h->threads(h->cpu, n);
+    }
 }
 
 static ggml_backend_t init(ggml_backend_dev_t dev, const char *params) {

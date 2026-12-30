@@ -17,7 +17,7 @@ run_check() {
     grep '^helixcore:' "$log"
 }
 run_check
-grep -q 'matmuls=84 .*retries=0 cache_hits=29 .*vectors=3' "$log"
+grep -q 'matmuls=84 .*retries=0 cache_hits=29 .*vectors=3 .*plan_hits=2 ' "$log"
 # Warm at full capacity, probe CPU, then probe half the rows.
 export HELIX_VECTOR_TEST_ONLY=1 HELIX_ADAPTIVE=1
 run_check

@@ -57,7 +57,7 @@ def measure(args):
                 stop.wait(0.05)
 
         pool = ThreadPoolExecutor(max_workers=1)
-        worker = pool.submit(monitor)
+        worker = None if args.timing_only else pool.submit(monitor)
         try:
             for i in range(args.repeats + 1):
                 messages = [{"role": "user", "content":
@@ -76,10 +76,13 @@ def measure(args):
                 else:
                     cold_s = elapsed
             steady = sample(server.pid)
+            if not worker:
+                peaks["VmHWM"] = steady["VmHWM"]
         finally:
             stop.set()
             pool.shutdown()
-            worker.result()
+            if worker:
+                worker.result()
     gpu = client.stats.get("vectors", 0)
     total = gpu + client.stats.get("cpu_vectors", 0)
     if args.percent and (not gpu or total < args.repeats * (args.tokens - 1)
@@ -88,7 +91,7 @@ def measure(args):
     if "VmHWM" not in peaks:
         raise RuntimeError("No process memory samples")
     return dict(model=Path(args.model).name, percent=args.percent, adaptive=args.adaptive,
-                threads=args.threads, tokens=args.tokens,
+                threads=args.threads, tokens=args.tokens, timing_only=args.timing_only,
                 samples=times, median_ts=statistics.median(t["decode_ts"] for t in times),
                 cold_seconds=cold_s, peaks_kib=peaks, final_kib=steady, native=client.stats,
                 first_reply=replies[0], consistent=len(set(replies)) == 1)
@@ -100,6 +103,8 @@ if __name__ == "__main__":
     p.add_argument("--server", default=".venv/chat/bin/llama-server")
     p.add_argument("--native")
     p.add_argument("--percent", type=int, default=0)
+    p.add_argument("--timing-only", action="store_true",
+                   help="Skip background polling and read Linux peak RSS after the last response")
     p.add_argument("--adaptive", action="store_true")
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--tokens", type=int, default=32)

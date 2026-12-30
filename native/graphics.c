@@ -15,6 +15,7 @@ struct graphics {
     GLuint program, tex[6], fbo, vao;
     int width[6], height[6];
     GLuint vector_program, reduce_program, vector_tex[5], vector_fb[2];
+    GLuint readback;
     int depth, groups;
 };
 
@@ -293,6 +294,10 @@ bool gl_vector_init(struct graphics *g, int k, int rows, const uint32_t *packed,
                 return false;
         }
     }
+    glGenBuffers(1, &g->readback);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, g->readback);
+    glBufferData(GL_PIXEL_PACK_BUFFER, rows * sizeof(float), NULL, GL_STREAM_READ);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
     return !glGetError();
 }
 
@@ -318,11 +323,21 @@ bool gl_vector_submit(struct graphics *g, const float *input, int rows) {
     glBindFramebuffer(GL_FRAMEBUFFER, g->vector_fb[1]);
     glViewport(0, 0, 1024, g->groups);
     glDrawArrays(GL_TRIANGLES, 0, 3);
+    // Queue the transfer before the CPU starts its part of the projection.
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, g->readback);
+    glReadPixels(0, 0, 1024, g->groups, GL_RED, GL_FLOAT, NULL);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
     glFlush();
     return !glGetError();
 }
 
 bool gl_vector_collect(struct graphics *g, float *out) {
-    glReadPixels(0, 0, 1024, g->groups, GL_RED, GL_FLOAT, out);
-    return !glGetError();
+    size_t bytes = g->groups * 1024 * sizeof(float);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, g->readback);
+    const void *data = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, bytes, GL_MAP_READ_BIT);
+    if (data)
+        memcpy(out, data, bytes);
+    bool ok = data && glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    return ok && !glGetError();
 }

@@ -37,7 +37,10 @@ class Native(unittest.TestCase):
 
     def test_statistics(self):
         log = io.BytesIO(b"other messages\nhelixcore: renderer=Intel\n"
-                         b"helixcore: matmuls=3 gpu_rows=8 cpu_rows=20 retries=0 cache_hits=1 cache_bytes=128 vectors=2 cpu_vectors=3 selected_rows=4096\n"
+                         b"helixcore: interval selected=4096 medians_us 0=2010 4096=1800\n"
+                         b"helixcore: matmuls=3 gpu_rows=8 cpu_rows=20 retries=0 cache_hits=1 "
+                         b"cache_bytes=128 vectors=2 cpu_vectors=3 selected_rows=4096 "
+                         b"plan_hits=2 submit_us=67 collect_us=99 gaps=1\n"
                          b"helixcore: matmuls=0 gpu_rows=0 cpu_rows=0 retries=1\n")
         stats = _native_stats(log)
         self.assertEqual(stats["matmuls"], 3)
@@ -47,6 +50,11 @@ class Native(unittest.TestCase):
         self.assertEqual(stats["vectors"], 2)
         self.assertEqual(stats["cpu_vectors"], 3)
         self.assertEqual(stats["selected_rows"], 4096)
+        self.assertEqual(stats["intervals_us"], [{"selected": 4096, "0": 2010, "4096": 1800}])
+        self.assertEqual(stats["plan_hits"], 2)
+        self.assertEqual(stats["submit_us"], 67)
+        self.assertEqual(stats["collect_us"], 99)
+        self.assertEqual(stats["gaps"], 1)
 
     @patch("helixcore.chat.subprocess.call", side_effect=[-11, 0])
     def test_restart_without_plugin(self, run):

@@ -1,10 +1,11 @@
 // Interleave probes so a brief change in CPU frequency affects several candidates.
-// Call once per completed projection, excluding the initial upload and shader warmup.
+// Attribute each interval to the split used at the beginning of that interval.
 #pragma once
 #include <stdint.h>
 
 struct schedule {
-    int rows[4], count, best, next, probes, held;
+    int rows[4], count, best, next, probes, held, slow;
+    uint64_t previous, typical, gaps;
     uint64_t times[4][3];
 };
 
@@ -25,8 +26,13 @@ static uint64_t median3(const uint64_t *v) {
 
 static void schedule_record(struct schedule *s, uint64_t ns) {
     if (s->held) {
-        if (!--s->held)
-            s->next = 0;
+        // A sustained change in token cost warrants fresh calibration. A
+        // single deschedule or a long prompt should not trigger a new sweep.
+        uint64_t baseline = median3(s->times[s->best]);
+        s->slow = ns > baseline + baseline / 20 ? s->slow + 1 : 0;
+        if (!--s->held || s->slow >= 8) {
+            s->next = s->held = s->slow = 0;
+        }
         return;
     }
     s->times[s->next][s->probes / s->count] = ns;
@@ -37,7 +43,28 @@ static void schedule_record(struct schedule *s, uint64_t ns) {
     for (int i = 1; i < s->count; ++i)
         if (median3(s->times[i]) < median3(s->times[best]))
             best = i;
+    // Prefer CPU if the measured advantage is half a percent or less.
+    uint64_t cpu = median3(s->times[0]);
+    if (median3(s->times[best]) >= cpu - cpu / 200)
+        best = 0;
     s->best = s->next = best;
-    s->held = 96;
+    s->held = 256;
     s->probes = 0;
+}
+
+// Sample successive vocabulary projection starts. This includes readback,
+// sampling and the following transformer pass. Ignore long request gaps.
+static int schedule_begin(struct schedule *s, uint64_t now) {
+    uint64_t start = s->previous;
+    s->previous = now;
+    if (start && now > start) {
+        uint64_t elapsed = now - start;
+        if (s->typical && elapsed > 3 * s->typical) {
+            s->gaps++;
+        } else {
+            s->typical = s->typical ? (7 * s->typical + elapsed) / 8 : elapsed;
+            schedule_record(s, elapsed);
+        }
+    }
+    return s->rows[s->next];
 }

@@ -142,10 +142,13 @@ class ChatServer:
 
 def _native_stats(log):
     stats = dict(matmuls=0, gpu_rows=0, cpu_rows=0, retries=0, cache_hits=0, cache_bytes=0, vectors=0,
-                 cpu_vectors=0, selected_rows=0)
+                 cpu_vectors=0, selected_rows=0, plan_hits=0, submit_us=0, collect_us=0, gaps=0)
     for line in log:
         if line.startswith(b"helixcore: renderer="):
             stats["renderer"] = line.split(b"=", 1)[1].strip().decode(errors="replace")
+        if line.startswith(b"helixcore: interval selected="):
+            values = re.findall(rb"(\w+)=(\d+)", line)
+            stats.setdefault("intervals_us", []).append({k.decode(): int(v) for k, v in values})
         if line.startswith(b"helixcore: matmuls="):
             for key, value in re.findall(rb"(\w+)=(\d+)", line):
                 if key.decode() in stats:

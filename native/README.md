@@ -87,18 +87,35 @@ warmup and final prompt projections. It is a subset of `matmuls`.
 The `cpu_vectors` counter tracks scheduled CPU-only projections separately
 from retries. The `selected_rows` counter gives the last winning GPU row count
 (zero before the first decision or when CPU wins). See the
-[adaptive measurements](../benchmarks/adaptive.md).
+[token latency measurements](../benchmarks/execution.md).
 
 The first projection warms up the shaders and cache at the requested share.
-With adaptive mode enabled, HelixCore times CPU-only and half, three quarters
-and all of the allocated GPU rows, rounded to distinct groups of 1,024.
-It interleaves three samples of each and uses the lowest median projection
-time for the next 96 projections. Then it probes again. Each log line
-containing `medians_us` maps GPU rows to microseconds. The timer covers CPU
-work and GPU submission, readback and validation. It excludes one-time
-packing, graph scheduling outside the plugin and other layers. A faster
-projection may still leave the overall request slower. Turning off adaptive
-mode keeps the requested split fixed.
+With adaptive mode enabled, HelixCore compares CPU-only with half, three
+quarters and all of the allocated GPU rows, rounded to distinct groups of
+1,024. It interleaves three samples per candidate. Each `interval` log line
+shows the median microseconds per candidate and the selected GPU row count.
+
+For a single sequence the time between vocabulary projection starts covers
+the previous projection, readback, sampling, and the next transformer pass.
+This approximates token latency inside the server. It does not measure
+delivery to a streaming client. The plugin excludes gaps over three times
+the running interval estimate and breaks the timing sequence on prompt
+matrix operations it handles. Short pauses or unrelated work can still
+affect a decision.
+
+The scheduler favors CPU if the best hybrid median improves by 0.5% or
+less. It keeps the split for up to 256 measured intervals and retests early
+after eight consecutive intervals more than 5% slower than the winning
+median. These thresholds are heuristics. Selecting zero GPU rows keeps
+the plugin and cache loaded. Omit `--native` for the plain CPU baseline.
+
+For each split the plugin reuses a ggml execution plan for the CPU rows,
+rebinding activation and output buffers each call. Thread count changes
+invalidate the plans. A reusable OpenGL pixel buffer queues GPU readback
+before CPU computation. Mapping it afterward synchronizes the results.
+`plan_hits` counts reused plans, `gaps` counts discarded long intervals,
+and `submit_us` and `collect_us` give cumulative submission and collection
+time. Collection includes the host copy. It cannot isolate GPU time.
 
 The GPU scores a prefix of the vocabulary while the CPU scores the remaining
 tokens. HelixCore packs 16 six-bit codes and one FP32

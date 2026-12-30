@@ -78,7 +78,7 @@ static void test(ggml_backend_t backend, enum ggml_type type, int n) {
 }
 
 // A weight matrix large enough to exercise the separate single-token shader.
-// Compare its rows against decoded Q6_K, not the unquantized source weights.
+// Compare against both ggml CPU and decoded reference weights.
 static void vector_test(ggml_backend_t backend) {
     enum { K = 512, M = 32768 };
     bool q8 = getenv("HELIX_TEST_Q8") != NULL;
@@ -103,7 +103,11 @@ static void vector_test(ggml_backend_t backend) {
             row[j] = rand() / (float)RAND_MAX - 0.5f;
         ggml_quantize_chunk(w->type, row, (char *)w->data + i * w->nb[1], 0, 1, K, NULL);
     }
+    float other_input[K], other_output[M];
+    void *orig_x = x->data, *orig_y = y->data;
     for (int pass = 0; pass < 3; pass++) {
+        x->data = pass == 1 ? other_input : orig_x;
+        y->data = pass == 1 ? other_output : orig_y;
         float *input = x->data;
         for (int j = 0; j < K; j++)
             input[j] = rand() / (float)RAND_MAX - 0.5f;
@@ -131,15 +135,32 @@ static void vector_test(ggml_backend_t backend) {
 }
 
 int main(int argc, char **argv) {
+    struct schedule clock_test = {0};
+    schedule_init(&clock_test, 1024);
+    CHECK(schedule_begin(&clock_test, 100) == 0);
+    CHECK(schedule_begin(&clock_test, 120) == 1024);
+    CHECK(schedule_begin(&clock_test, 10000) == 1024);
+    CHECK(clock_test.gaps == 1 && clock_test.probes == 1);
+    CHECK(schedule_begin(&clock_test, 10015) == 0);
+    CHECK(clock_test.times[0][0] == 20 && clock_test.times[1][0] == 15);
     struct schedule plan = {0};
     schedule_init(&plan, 8192);
     CHECK(plan.count == 4);
     for (int i = 0; i < 12; i++)
         schedule_record(&plan, i == 2 ? 1000 : plan.next == 2 ? 8 : 10);
     CHECK(plan.rows[plan.next] == 6144);
-    for (int i = 0; i < 96 + 12; i++)
+    for (int i = 0; i < 8; i++)
+        schedule_record(&plan, 20);
+    CHECK(!plan.held && !plan.next);
+    for (int i = 0; i < 12; i++)
         schedule_record(&plan, plan.next ? 11 : 10);
-    CHECK(plan.rows[plan.next] == 0 && plan.held == 96);
+    CHECK(plan.rows[plan.next] == 0 && plan.held == 256);
+    for (int i = 0; i < 256; i++)
+        schedule_record(&plan, 10);
+    CHECK(!plan.held);
+    for (int i = 0; i < 12; i++)
+        schedule_record(&plan, plan.next ? 995 : 1000);
+    CHECK(plan.best == 0);
     CHECK(argc == 2);
     ggml_backend_load_all_from_path(argv[1]);
     ggml_backend_dev_t dev = ggml_backend_dev_by_name("HelixCore");

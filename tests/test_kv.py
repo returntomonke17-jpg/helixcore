@@ -39,6 +39,17 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(client.args[-8:], ["--cache-ram", "0", "-fa", "on", "-ctk", "q8_0", "-ctv", "q4_0"])
         self.assertNotIn("-ctk", self.client().args)
 
+    def test_direct_kv(self):
+        self.assertEqual(self.client(native=__file__).env["HELIX_DIRECT_KV"], "0")
+        for opts in [dict(kv_cache="q8_0"), dict(kv_budget_mib=119)]:
+            c = self.client(native=__file__, direct_kv=True, **opts)
+            self.assertEqual(c.env["HELIX_DIRECT_KV"], "1")
+            self.assertEqual(c.env["HELIX_DIRECT_Q4"], "0")
+        for opts in [dict(kv_cache="q8_0"), dict(native=__file__),
+                     dict(native=__file__, kv_budget_mib=91), dict(native=__file__, kv_cache="q4_0")]:
+            with self.assertRaises(ValueError):
+                self.client(direct_kv=True, **opts)
+
     def test_invalid(self):
         for options in [dict(kv_cache="invalid"), dict(prompt_cache_mib=-1), dict(request_timeout=0),
                         dict(kv_cache="mixed", embeddings=True), dict(direct_q4=True),

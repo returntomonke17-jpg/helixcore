@@ -5,6 +5,7 @@
 #include "graphics.h"
 #include <math.h>
 #include "ivy.h"
+#include "kv.h"
 #include "schedule.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +31,9 @@ struct execution {
 
 struct hc {
     struct execution exec[4], q4_exec[8];
-    unsigned long long q4_calls;
+    unsigned long long q4_calls, kv_calls;
+    struct execution kv_exec;
+    struct ggml_tensor *kv_job;
     int n_threads;
     unsigned long long reuses, submit_ns, collect_ns;
     struct saved_weight cache[512];
@@ -142,7 +145,8 @@ static bool direct4(const struct ggml_tensor *t) {
 static bool supports(ggml_backend_dev_t dev, const struct ggml_tensor *t) {
     if (t->op == GGML_OP_FLASH_ATTN_EXT) {
         ggml_backend_dev_t cpu = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
-        return attention_rows(t) && cpu && ggml_backend_dev_supports_op(cpu, t);
+        return (attention_rows(t) || (setting("HELIX_DIRECT_KV", 0, 1) && ivy_available() && kv_shape(t))) &&
+               cpu && ggml_backend_dev_supports_op(cpu, t);
     }
     if (t->op != GGML_OP_MUL_MAT || !t->src[0] || !t->src[1] || t->src[2] || t->src[3] ||
         t->op_params[1] != 0)
@@ -541,6 +545,34 @@ static enum ggml_status attention_cpu(struct hc *h, struct ggml_tensor *t, int s
     return ggml_backend_graph_compute(h->cpu, graph);
 }
 
+static bool execute_kv(struct hc *h, struct ggml_tensor *t) {
+    struct execution *e = &h->kv_exec;
+    if (e->ctx && (!e->plan || !ggml_are_same_shape(t, e->y)))
+        release_exec(h, e);
+    if (!e->plan) {
+        e->ctx = ggml_init((struct ggml_init_params){.mem_size = 65536, .no_alloc = true});
+        if (!e->ctx)
+            return false;
+        e->y = ggml_custom_4d(e->ctx, GGML_TYPE_F32, t->ne[0], t->ne[1], 1, 1, NULL, 0, kv_worker,
+                              GGML_N_TASKS_MAX, &h->kv_job);
+        struct ggml_cgraph *graph = ggml_new_graph_custom(e->ctx, 16, false);
+        ggml_build_forward_expand(graph, e->y);
+        e->plan = ggml_backend_graph_plan_create(h->cpu, graph);
+        if (!e->plan)
+            return false;
+    }
+    h->kv_job = t;
+    e->y->data = t->data;
+    if (ggml_backend_graph_plan_compute(h->cpu, e->plan) != GGML_STATUS_SUCCESS)
+        return false;
+    int64_t elements = ggml_nelements(t);
+    for (int i = 0; i < elements; i++)
+        if (!isfinite(((float *)t->data)[i]))
+            return false;
+    h->kv_calls++;
+    return true;
+}
+
 static bool attention_split(struct hc *h, struct ggml_tensor *t) {
     int rows = attention_rows(t), keys = 0;
     if (!h->gl)
@@ -586,6 +618,15 @@ static enum ggml_status dispatch(ggml_backend_t backend, struct ggml_cgraph *gra
         bool attn = t->op == GGML_OP_FLASH_ATTN_EXT;
         if (attn && (!t->src[2]->data || !t->src[3]->data))
             return GGML_STATUS_FAILED;
+        if (attn && kv_shape(t)) {
+            if (execute_kv(h, t))
+                continue;
+            h->retries++;
+            enum ggml_status status = attention_cpu(h, t, 0);
+            if (status != GGML_STATUS_SUCCESS)
+                return status;
+            continue;
+        }
         if (!h->disabled && (attn ? attention_split(h, t) : multiply(h, t)))
             continue;
         if (!h->disabled) {
@@ -612,11 +653,12 @@ static void destroy(ggml_backend_t backend) {
             "helixcore: matmuls=%llu gpu_rows=%llu cpu_rows=%llu retries=%llu cache_hits=%llu "
             "cache_bytes=%zu vectors=%llu cpu_vectors=%llu selected_rows=%d plan_hits=%llu submit_us=%llu "
             "collect_us=%llu gaps=%llu ivy_calls=%llu attn_calls=%llu attn_rows=%llu kv_bytes=%llu "
-            "kv_skipped=%llu q4_calls=%llu\n",
+            "kv_skipped=%llu q4_calls=%llu kv_calls=%llu\n",
             h->calls, h->gpu_rows, h->cpu_rows, h->retries, h->hits, h->used, h->vectors, h->cpu_vectors,
             h->plan.count ? h->plan.rows[h->plan.best] : h->output_rows, h->reuses, h->submit_ns / 1000,
             h->collect_ns / 1000, (unsigned long long)h->plan.gaps, h->ivy_calls, h->attn_calls, h->attn_rows,
-            h->kv_bytes, h->kv_skipped, h->q4_calls);
+            h->kv_bytes, h->kv_skipped, h->q4_calls, h->kv_calls);
+    release_exec(h, &h->kv_exec);
     for (int i = 0; i < 8; i++)
         release_exec(h, &h->q4_exec[i]);
     for (int i = 0; i < 4; i++)
@@ -653,6 +695,7 @@ static void set_threads(ggml_backend_t b, int n) {
             release_exec(h, &h->exec[i]);
         for (int i = 0; i < 8; i++)
             release_exec(h, &h->q4_exec[i]);
+        release_exec(h, &h->kv_exec);
         h->n_threads = n;
         h->threads(h->cpu, n);
     }

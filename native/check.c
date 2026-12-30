@@ -145,21 +145,38 @@ static void vector_test(ggml_backend_t backend) {
     ggml_free(ctx);
 }
 
-static void attention_test(ggml_backend_t backend, int d) {
-    enum { N = 128, M = 256, H = 4, KV = 2 };
+static void attention_test(ggml_backend_t backend, int d, bool packed) {
+    int N = packed ? 1 : 128, M = packed ? 2304 : 256, H = packed ? 28 : 4, KV = packed ? 4 : 2;
+    enum ggml_type type = packed ? GGML_TYPE_Q8_0 : GGML_TYPE_F16;
     struct ggml_context *ctx = ggml_init((struct ggml_init_params){.mem_size = 4 * 1024 * 1024});
     struct ggml_tensor *q = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, d, N, H);
-    struct ggml_tensor *k = ggml_new_tensor_3d(ctx, GGML_TYPE_F16, d, M, KV);
-    struct ggml_tensor *v = ggml_new_tensor_3d(ctx, GGML_TYPE_F16, d, M, KV);
+    struct ggml_tensor *k = ggml_new_tensor_3d(ctx, type, d, M, KV);
+    struct ggml_tensor *v = ggml_new_tensor_3d(ctx, type, d, M, KV);
     struct ggml_tensor *mask = ggml_new_tensor_2d(ctx, GGML_TYPE_F16, M, N);
     for (int i = 0; i < d * N * H; i++)
         ((float *)q->data)[i] = rand() / (float)RAND_MAX - 0.5f;
-    for (int i = 0; i < d * M * KV; i++) {
-        ((ggml_fp16_t *)k->data)[i] = ggml_fp32_to_fp16(rand() / (float)RAND_MAX - 0.5f);
-        ((ggml_fp16_t *)v->data)[i] = ggml_fp32_to_fp16(rand() / (float)RAND_MAX - 0.5f);
-    }
+    if (packed) {
+        // Realistic interleaved KV heads and a padded context.
+        k->nb[1] = v->nb[1] = KV * ggml_row_size(type, d);
+        k->nb[2] = v->nb[2] = ggml_row_size(type, d);
+        float row[128];
+        for (int i = 0; i < M * KV; i++) {
+            for (int j = 0; j < d; j++)
+                row[j] = rand() / (float)RAND_MAX * 4 - 2;
+            ggml_quantize_chunk(type, row, (char *)k->data + i * k->nb[2], 0, 1, d, NULL);
+            for (int j = 0; j < d; j++)
+                row[j] = rand() / (float)RAND_MAX - 0.5f;
+            ggml_quantize_chunk(type, row, (char *)v->data + i * v->nb[2], 0, 1, d, NULL);
+        }
+    } else
+        for (int i = 0; i < d * M * KV; i++) {
+            ((ggml_fp16_t *)k->data)[i] = ggml_fp32_to_fp16(rand() / (float)RAND_MAX - 0.5f);
+            ((ggml_fp16_t *)v->data)[i] = ggml_fp32_to_fp16(rand() / (float)RAND_MAX - 0.5f);
+        }
     for (int i = 0; i < N * M; i++)
-        ((ggml_fp16_t *)mask->data)[i] = ggml_fp32_to_fp16(i % M > i / M ? -INFINITY : 0);
+        ((ggml_fp16_t *)mask->data)[i] = ggml_fp32_to_fp16((packed ? i > 2086 || i % 13 == 0 : i % M > i / M)
+                                                               ? -INFINITY
+                                                               : (packed && i % 3 == 0 ? -0.5f : 0));
     float scale = 1.f / sqrtf(d);
     CHECK(!ggml_backend_supports_op(backend, ggml_flash_attn_ext(ctx, q, k, v, mask, scale, 1, 0)));
     struct ggml_tensor *y = ggml_flash_attn_ext(ctx, q, k, v, mask, scale, 0, 0);
@@ -181,7 +198,7 @@ static void attention_test(ggml_backend_t backend, int d) {
             maxerr = err;
     }
     fprintf(stderr, "helixcore: attention d=%d max_error=%g\n", d, maxerr);
-    CHECK(maxerr < 0.001f);
+    CHECK(maxerr < (packed ? 0.00001f : 0.001f));
     free(host);
     ggml_backend_free(cpu);
     ggml_free(ctx);
@@ -231,8 +248,13 @@ int main(int argc, char **argv) {
         for (size_t i = 0; i < sizeof(types) / sizeof(*types); i++)
             test(backend, types[i], 33 + i % 4);
     if (getenv("HELIX_TEST_ATTN")) {
-        attention_test(backend, 64);
-        attention_test(backend, 128);
+        attention_test(backend, 64, false);
+        attention_test(backend, 128, false);
+    }
+    if (getenv("HELIX_DIRECT_KV")) {
+        attention_test(backend, 64, true);
+        attention_test(backend, 128, true);
+        attention_test(backend, 128, true);
     }
     vector_test(backend);
     ggml_backend_free(backend);

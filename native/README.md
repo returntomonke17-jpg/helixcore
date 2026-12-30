@@ -285,3 +285,41 @@ stay with the existing scheduler. The Q4_K weight switch is independent
 of KV precision and the Q6_K vocabulary split.
 
 See the [T431s measurements and commands](../benchmarks/kv.md).
+
+## Grouped Q8_0 attention during generation
+
+With the plugin loaded, add `--direct-kv --kv-cache q8_0` for single-token
+CPU attention. A budget selecting Q8_0 also works. For example, on the T431s
+
+```sh
+helixcore serve .venv/chat/qwen7.gguf --server "$BIN/llama-server" \
+  --threads 4 --context 4096 --kv-cache q8_0 --prompt-cache-mib 0 \
+  --native "$PLUGIN" --direct-q4 --direct-kv --min-batch 2048
+```
+
+To test GPU vocabulary scoring too, append `--decode-percent 8 --adaptive --ivy`.
+The GPU prompt attention shader still requires F16. Direct llama.cpp users
+can set `HELIX_DIRECT_KV=1` and pass `-fa on -ctk q8_0 -ctv q8_0`.
+Check for positive `kv_calls` in the plugin's final log. The older
+`attn_calls` counter counts GPU prompt operations.
+
+The CPU kernel assigns each KV head to one worker and reuses each decoded
+value across its query group. It skips negative-infinity mask entries and
+maintains the softmax incrementally. It keeps a reusable ggml execution
+plan and binds the current tensors on every call. It uses the Ivy Bridge
+instruction checks above. Supported inputs are single-sequence F32 queries,
+Q8_0 keys and values of width 64 or 128, up to 64 query heads with up to
+eight queries per KV head, and a shared F16 mask over 256–65,536 rows.
+Bias tensors, attention sinks, soft caps, indexed rows and other layouts
+stay with ggml. A nonfinite result triggers a full CPU retry. Different
+floating-point reduction orders can change greedy text. This is opt-in.
+
+Reproduce the [depth comparison](../benchmarks/attention.md) with
+
+```sh
+python native/depth.py .venv/chat/qwen7.gguf --native "$PLUGIN" --direct-kv
+```
+
+The script creates and removes a temporary slot snapshot. To skip initial
+prefill when repeating the experiment, `--restore PATH` accepts a trusted
+llama-server slot snapshot from the same build, model, prompt and settings.

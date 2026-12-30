@@ -125,20 +125,24 @@ static IVY float dot4(const uint8_t *w, const struct ivy_input *x, int k) {
     return reduce4(sum) - reduce4(offset);
 }
 
-static IVY float dot8(const uint8_t *w, const struct ivy_input *x, int k) {
+static IVY float dot8_codes(const uint8_t *w, const int8_t *codes, const float *scales, int k) {
     __m128 sum = _mm_setzero_ps();
 #pragma GCC unroll 2
     for (int i = 0; i < k; i += 32, w += 34) {
         __m128i a = load16(w + 2), b = load16(w + 18);
         // Activation codes are in [-127,127], so sign changes cannot overflow.
-        __m128i lo = _mm_maddubs_epi16(_mm_abs_epi8(a), _mm_sign_epi8(load16(x->codes + i), a));
-        __m128i hi = _mm_maddubs_epi16(_mm_abs_epi8(b), _mm_sign_epi8(load16(x->codes + i + 16), b));
+        __m128i lo = _mm_maddubs_epi16(_mm_abs_epi8(a), _mm_sign_epi8(load16(codes + i), a));
+        __m128i hi = _mm_maddubs_epi16(_mm_abs_epi8(b), _mm_sign_epi8(load16(codes + i + 16), b));
         __m128i ones = _mm_set1_epi16(1);
         __m128i acc = _mm_add_epi32(_mm_madd_epi16(lo, ones), _mm_madd_epi16(hi, ones));
-        __m128 scale = _mm_set1_ps(half_scale(w) * x->scales[i / 32]);
+        __m128 scale = _mm_set1_ps(half_scale(w) * scales[i / 32]);
         sum = _mm_add_ps(sum, _mm_mul_ps(scale, _mm_cvtepi32_ps(acc)));
     }
     return reduce4(sum);
+}
+
+static IVY float dot8(const uint8_t *w, const struct ivy_input *x, int k) {
+    return dot8_codes(w, x->codes, x->scales, k);
 }
 
 static IVY float dot6(const uint8_t *w, const struct ivy_input *x, int k) {

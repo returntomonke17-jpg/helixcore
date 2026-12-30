@@ -1,0 +1,206 @@
+{
+  "context": 4096,
+  "kv_cache": "q8_0",
+  "seed_timings": null,
+  "results": [
+    {
+      "mode": "hybrid+kv",
+      "warmup": {
+        "seconds": 13.26279690499905,
+        "timings": {
+          "cache_n": 2086,
+          "prompt_n": 1,
+          "prompt_ms": 654.248,
+          "prompt_per_token_ms": 654.248,
+          "prompt_per_second": 1.5284723835609737,
+          "predicted_n": 24,
+          "predicted_ms": 12602.455,
+          "predicted_per_token_ms": 547.9328260869565,
+          "predicted_per_second": 1.825041232045661
+        },
+        "memory_kib": {
+          "VmHWM": 4918452,
+          "VmRSS": 4844964,
+          "RssAnon": 201668,
+          "RssFile": 4643296,
+          "VmSwap": 0,
+          "i915_resident": 47028
+        },
+        "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+      },
+      "samples": [
+        {
+          "seconds": 13.086894002000918,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 557.433,
+            "prompt_per_token_ms": 557.433,
+            "prompt_per_second": 1.79393756738478,
+            "predicted_n": 24,
+            "predicted_ms": 12523.406,
+            "predicted_per_token_ms": 544.4959130434783,
+            "predicted_per_second": 1.8365610761161937
+          },
+          "memory_kib": {
+            "VmHWM": 4918452,
+            "VmRSS": 4846532,
+            "RssAnon": 203236,
+            "RssFile": 4643296,
+            "VmSwap": 0,
+            "i915_resident": 47028
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        {
+          "seconds": 13.025537727000483,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 548.07,
+            "prompt_per_token_ms": 548.07,
+            "prompt_per_second": 1.8245844508913094,
+            "predicted_n": 24,
+            "predicted_ms": 12470.711,
+            "predicted_per_token_ms": 542.2048260869565,
+            "predicted_per_second": 1.8443214665146197
+          },
+          "memory_kib": {
+            "VmHWM": 4918452,
+            "VmRSS": 4846952,
+            "RssAnon": 203656,
+            "RssFile": 4643296,
+            "VmSwap": 0,
+            "i915_resident": 47028
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        }
+      ],
+      "native": {
+        "matmuls": 10,
+        "gpu_rows": 84992,
+        "cpu_rows": 11167744,
+        "retries": 0,
+        "cache_hits": 73,
+        "cache_bytes": 40370176,
+        "vectors": 10,
+        "cpu_vectors": 64,
+        "selected_rows": 0,
+        "plan_hits": 12166,
+        "submit_us": 5196,
+        "collect_us": 576,
+        "gaps": 0,
+        "ivy_calls": 74,
+        "q4_calls": 12100,
+        "kv_calls": 2016,
+        "attn_calls": 0,
+        "attn_rows": 0,
+        "kv_bytes": 0,
+        "kv_skipped": 0,
+        "renderer": "Mesa Intel(R) HD Graphics 4000 (IVB GT2)",
+        "intervals_us": [
+          {
+            "selected": 0,
+            "0": 546839,
+            "5120": 545666,
+            "8192": 551025,
+            "11264": 544744
+          }
+        ]
+      }
+    },
+    {
+      "mode": "packed+kv",
+      "warmup": {
+        "seconds": 13.2745961239998,
+        "timings": {
+          "cache_n": 2086,
+          "prompt_n": 1,
+          "prompt_ms": 543.153,
+          "prompt_per_token_ms": 543.153,
+          "prompt_per_second": 1.8411018626427544,
+          "predicted_n": 24,
+          "predicted_ms": 12724.299,
+          "predicted_per_token_ms": 553.2303913043479,
+          "predicted_per_second": 1.8075651947506104
+        },
+        "memory_kib": {
+          "VmHWM": 4776808,
+          "VmRSS": 4776808,
+          "RssAnon": 187612,
+          "RssFile": 4589196,
+          "VmSwap": 0
+        },
+        "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+      },
+      "samples": [
+        {
+          "seconds": 13.303004704001069,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 557.186,
+            "prompt_per_token_ms": 557.186,
+            "prompt_per_second": 1.7947328181253657,
+            "predicted_n": 24,
+            "predicted_ms": 12739.047,
+            "predicted_per_token_ms": 553.8716086956522,
+            "predicted_per_second": 1.80547257577431
+          },
+          "memory_kib": {
+            "VmHWM": 4778376,
+            "VmRSS": 4778376,
+            "RssAnon": 189180,
+            "RssFile": 4589196,
+            "VmSwap": 0
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        },
+        {
+          "seconds": 13.30665202199998,
+          "timings": {
+            "cache_n": 2086,
+            "prompt_n": 1,
+            "prompt_ms": 563.056,
+            "prompt_per_token_ms": 563.056,
+            "prompt_per_second": 1.7760222784234605,
+            "predicted_n": 24,
+            "predicted_ms": 12737.465,
+            "predicted_per_token_ms": 553.8028260869565,
+            "predicted_per_second": 1.8056968164387497
+          },
+          "memory_kib": {
+            "VmHWM": 4778800,
+            "VmRSS": 4778800,
+            "RssAnon": 189604,
+            "RssFile": 4589196,
+            "VmSwap": 0
+          },
+          "text": "Certainly! Creating a simple 3D mesh of a cube involves defining the vertices (corners) and the faces ("
+        }
+      ],
+      "native": {
+        "matmuls": 0,
+        "gpu_rows": 0,
+        "cpu_rows": 0,
+        "retries": 0,
+        "cache_hits": 0,
+        "cache_bytes": 0,
+        "vectors": 0,
+        "cpu_vectors": 0,
+        "selected_rows": 0,
+        "plan_hits": 12096,
+        "submit_us": 0,
+        "collect_us": 0,
+        "gaps": 0,
+        "ivy_calls": 0,
+        "q4_calls": 12100,
+        "kv_calls": 2016,
+        "attn_calls": 0,
+        "attn_rows": 0,
+        "kv_bytes": 0,
+        "kv_skipped": 0
+      }
+    }
+  ]
+}

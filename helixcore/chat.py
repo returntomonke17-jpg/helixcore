@@ -24,7 +24,8 @@ class ChatServer:
     def __init__(self, model, *, server="llama-server", threads=2, port=1234, context=4096,
                  native=None, gpu_percent=12, min_batch=128, decode_percent=0, adaptive=False,
                  embeddings=False, mmproj=None, ivy=False, attention_percent=0,
-                 direct_q4=False, kv_cache=None, kv_budget_mib=None, prompt_cache_mib=None, request_timeout=180):
+                 direct_q4=False, direct_kv=False, kv_cache=None, kv_budget_mib=None,
+                 prompt_cache_mib=None, request_timeout=180):
         binary = shutil.which(str(server))
         if not binary or not Path(model).is_file():
             raise ValueError("provide an executable llama-server and a local GGUF model")
@@ -65,6 +66,8 @@ class ChatServer:
                 raise ValueError("choose either a KV format or a budget")
             kv_cache, self.kv_payload_bytes = plan_kv(self.model, context, kv_budget_mib)
         self.kv_cache = kv_cache = "f16" if kv_cache is None else kv_cache
+        if direct_kv and (not native or kv_cache != "q8_0"):
+            raise ValueError("direct KV attention requires a native plugin and Q8_0 keys and values")
         if kv_cache not in KV_FORMATS:
             raise ValueError("unknown KV cache format")
         if prompt_cache_mib is not None:
@@ -94,6 +97,7 @@ class ChatServer:
             self.env.update(GGML_BACKEND_PATH=str(plugin), HELIX_GPU_PERCENT=str(gpu_percent),
                             HELIX_MIN_BATCH=str(min_batch), HELIX_DECODE_PERCENT=str(decode_percent),
                             HELIX_ADAPTIVE="1" if adaptive else "0",
+                            HELIX_DIRECT_KV="1" if direct_kv else "0",
                             HELIX_DIRECT_Q4="1" if direct_q4 else "0",
                             HELIX_IVY="1" if ivy else "0", HELIX_ATTN_PERCENT=str(attention_percent))
         if sys.platform.startswith("linux"):
@@ -179,7 +183,7 @@ class ChatServer:
 def _native_stats(log):
     stats = dict(matmuls=0, gpu_rows=0, cpu_rows=0, retries=0, cache_hits=0, cache_bytes=0, vectors=0,
                  cpu_vectors=0, selected_rows=0, plan_hits=0, submit_us=0, collect_us=0, gaps=0,
-                 ivy_calls=0, q4_calls=0, attn_calls=0, attn_rows=0, kv_bytes=0, kv_skipped=0)
+                 ivy_calls=0, q4_calls=0, kv_calls=0, attn_calls=0, attn_rows=0, kv_bytes=0, kv_skipped=0)
     for line in log:
         if line.startswith(b"helixcore: renderer="):
             stats["renderer"] = line.split(b"=", 1)[1].strip().decode(errors="replace")

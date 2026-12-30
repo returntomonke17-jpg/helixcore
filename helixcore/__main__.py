@@ -40,6 +40,8 @@ def main():
         chat.add_argument("--adaptive", action="store_true",
                           help="Time CPU and hybrid projections up to --decode-percent")
         chat.add_argument("--min-batch", type=int, default=128)
+        chat.add_argument("--direct-kv", action="store_true",
+                          help="Use Ivy Bridge grouped attention for single-token Q8_0 KV decode")
         chat.add_argument("--direct-q4", action="store_true", help="Experimental packed Q4_K CPU matvec")
         cache = chat.add_mutually_exclusive_group()
         cache.add_argument("--kv-budget-mib", type=int, help="Estimate a Qwen2 KV preset for this payload budget")

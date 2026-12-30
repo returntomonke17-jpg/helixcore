@@ -51,7 +51,7 @@ class Native(unittest.TestCase):
                          b"helixcore: interval selected=4096 medians_us 0=2010 4096=1800\n"
                          b"helixcore: matmuls=3 gpu_rows=8 cpu_rows=20 retries=0 cache_hits=1 "
                          b"cache_bytes=128 vectors=2 cpu_vectors=3 selected_rows=4096 "
-                         b"plan_hits=2 submit_us=67 collect_us=99 gaps=1 ivy_calls=3 attn_calls=1 attn_rows=12 kv_bytes=100 kv_skipped=50\n"
+                         b"plan_hits=2 submit_us=67 collect_us=99 gaps=1 ivy_calls=3 attn_calls=1 attn_rows=12 kv_bytes=100 kv_skipped=50 kv_calls=28\n"
                          b"helixcore: matmuls=0 gpu_rows=0 cpu_rows=0 retries=1\n")
         stats = _native_stats(log)
         self.assertEqual(stats["matmuls"], 3)
@@ -65,6 +65,7 @@ class Native(unittest.TestCase):
         self.assertEqual(stats["plan_hits"], 2)
         self.assertEqual(stats["ivy_calls"], 3)
         self.assertEqual(stats["attn_calls"], 1)
+        self.assertEqual(stats["kv_calls"], 28)
         self.assertEqual(stats["kv_skipped"], 50)
         self.assertEqual(stats["submit_us"], 67)
         self.assertEqual(stats["collect_us"], 99)

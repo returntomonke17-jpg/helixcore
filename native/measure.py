@@ -41,7 +41,7 @@ def sample(pid):
 def measure(args):
     client = ChatServer(args.model, server=args.server, native=args.native, threads=args.threads,
                         port=args.port, context=args.context,
-                        direct_q4=args.direct_q4, kv_cache=args.kv_cache, kv_budget_mib=args.kv_budget_mib,
+                        direct_q4=args.direct_q4, direct_kv=args.direct_kv, kv_cache=args.kv_cache, kv_budget_mib=args.kv_budget_mib,
                         prompt_cache_mib=args.prompt_cache_mib, decode_percent=args.percent, adaptive=args.adaptive,
                         ivy=args.ivy, attention_percent=args.attention_percent)
     if not args.native:
@@ -91,6 +91,8 @@ def measure(args):
     if args.percent and (not gpu or total < args.repeats * (args.tokens - 1)
                          or client.stats.get("retries") or (args.adaptive and total == gpu)):
         raise RuntimeError(f"Insufficient GPU work or CPU retry: {client.stats}")
+    if args.direct_kv and not client.stats.get("kv_calls"):
+        raise RuntimeError("direct KV was not used")
     if args.direct_q4 and not client.stats.get("q4_calls"):
         raise RuntimeError("direct Q4_K was not used")
     if args.ivy and not client.stats.get("ivy_calls"):
@@ -100,7 +102,7 @@ def measure(args):
     if "VmHWM" not in peaks:
         raise RuntimeError("No process memory samples")
     return dict(context=args.context, kv_cache=client.kv_cache, kv_payload_bytes=client.kv_payload_bytes,
-                direct_q4=args.direct_q4, prompt_cache_mib=args.prompt_cache_mib,
+                direct_q4=args.direct_q4, direct_kv=args.direct_kv, prompt_cache_mib=args.prompt_cache_mib,
                 model=Path(args.model).name, percent=args.percent, adaptive=args.adaptive,
                 ivy=args.ivy, attention_percent=args.attention_percent,
                 threads=args.threads, tokens=args.tokens, timing_only=args.timing_only,
@@ -118,6 +120,7 @@ if __name__ == "__main__":
     p.add_argument("--timing-only", action="store_true",
                    help="Skip background polling and read Linux peak RSS after the last response")
     p.add_argument("--context", type=int, default=2048)
+    p.add_argument("--direct-kv", action="store_true")
     p.add_argument("--direct-q4", action="store_true")
     p.add_argument("--kv-cache", choices=KV_FORMATS)
     p.add_argument("--kv-budget-mib", type=int)

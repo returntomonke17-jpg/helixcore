@@ -105,13 +105,18 @@ the running interval estimate and breaks the timing sequence on prompt
 matrix operations it handles. Short pauses or unrelated work can still
 affect a decision.
 
-For improvements over 0.5%, the lowest median token interval wins.
-When the gain is smaller, GPU scoring must also reduce the median time
-spent on the vocabulary projection by over 5% without increasing the
-median token interval. Otherwise CPU wins. The scheduler holds a decision
-for up to 256 measured intervals and retests early
-after eight consecutive intervals more than 5% slower than the winning
-median. These thresholds are heuristics. Selecting zero GPU rows keeps
+HelixCore starts with the lowest median token interval. When readback
+takes more than 5% of projection time, the scheduler prefers a candidate
+with less exposed waiting if its median token time is within 1% of the
+fastest. When the token advantage over CPU is at most 0.5%, a GPU split
+must also save over 5% on the projection, stay within the readback limit
+and avoid increasing the CPU token interval.
+
+The scheduler holds the decision for up to 256 intervals. Eight consecutive
+intervals more than 5% slower than the winning median trigger a new sweep.
+It also retests after four consecutive projections with readback above
+5% and token times at least as high as the CPU calibration median. These thresholds are heuristics.
+Selecting zero GPU rows keeps
 the plugin and cache loaded. Omit `--native` for the plain CPU baseline.
 
 For each split the plugin reuses a ggml execution plan for the CPU rows,
@@ -127,17 +132,22 @@ outside adaptive warmup and probing. Fixed modes count every successful
 projection. These counters cover the entire server lifetime, including
 model warmup. `projection_us` totals the elapsed vocabulary work, including
 probes, and excludes initial weight packing. The `projection medians_us`
-log shows the per-split medians alongside the token intervals. Compare
+and `readback medians_us` logs give the per-split medians in microseconds.
+The Python statistics expose them as `projections_us` and `readback_us`. Compare
 with `--ivy --decode-percent 0` to keep the same CPU kernel and avoid
 allocating the output texture. Keep `--min-batch 2048` for the short
 decode comparison to avoid prompt offload. See the
 [matched T431s runs](../benchmarks/distribution.md).
 
 The GPU scores a prefix of the vocabulary while the CPU scores the remaining
-tokens. HelixCore packs 16 six-bit codes and one FP32
-scale into a 16-byte integer texel, down from 20 bytes in 0.6. Q8_0 keeps four signed codes per texel and the original half scales.
-It rounds each activation block to the corresponding ggml grid, computes
-32-element Q6_K or 64-element Q8_0 partial dot products in OpenGL, then reduces them to logits.
+tokens. For Q6_K, each 256-weight block uses twelve RGBA32UI texels for
+codes, one for sixteen signed subscales stored with a bias of 128, and one
+R16F texel for the original block multiplier. This preserves the 210-byte
+GGUF payload. One fragment evaluates the block and writes a single FP32
+partial sum. Q8_0 retains four signed codes per texel, the original half
+scales and 64-element partial dot products. Both paths round activation
+blocks to the corresponding ggml grid and reduce partials to logits.
+See [the 0.13 bandwidth comparison](../benchmarks/bandwidth.md).
 Small floating-point differences can still affect sampling.
 
 This path requires immutable Q6_K or Q8_0 `output.weight` or `token_embd.weight`,
@@ -177,9 +187,10 @@ helixcore serve .venv/chat/qwen7.gguf --server "$BIN/llama-server" \
 ```
 
 Use `--decode-percent 0` for the matched CPU vocabulary control. For
-the wider adaptive trial set `HELIX_CACHE_MB=256` and replace the last
-line with `--decode-percent 24 --adaptive`. The larger allocation can
-reduce throughput. Compare total token latency on your own machine.
+the 0.13 adaptive test replace the last line with
+`--decode-percent 16 --adaptive`. This tests CPU and three GPU shares.
+The scheduler can choose CPU while keeping the full cache allocated.
+Compare total token latency on your own machine.
 
 ## Ivy Bridge CPU kernels
 

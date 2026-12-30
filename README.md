@@ -1,4 +1,4 @@
-# HelixCore 0.12
+# HelixCore 0.13
 
 **Local AI inference for older laptops with integrated graphics.**
 
@@ -27,7 +27,13 @@ multiplications between the CPU and the iGPU. We've tested text generation,
 embeddings and a vision-language request on the HD 4000. Single-token decoding
 uses the CPU by default. The plugin requires llama.cpp b13815.
 
-**Sustained HD 4000 scoring on 7B.** A fixed 4% vocabulary split used
+**Smaller HD 4000 weight cache.** For Qwen2.5-7B, the new Q6_K layout
+reduced sampled i915 resident memory from 74.94 to 60.69 MiB at a fixed
+12% vocabulary share. Adaptive mode now measures how long the CPU waits
+for GPU output. [Matched tests at two cache depths](benchmarks/bandwidth.md)
+show lower memory use and mixed effects on generation speed.
+
+**Earlier 0.12 results.** A fixed 4% vocabulary split used
 the GPU on all 148 projections across two T431s runs. It reached 1.835
 tokens/s with 2,086 tokens cached and 1.670 with 3,594 cached. Matching
 Ivy CPU runs averaged 1.816 and 1.676. The GPU stayed active, with no

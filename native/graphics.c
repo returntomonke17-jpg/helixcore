@@ -196,25 +196,33 @@ void gl_detach(struct graphics *g) {
         eglMakeCurrent(g->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
 }
 
-// Q6_K uses 32 weights per fragment and Q8_0 uses 64. The second pass
-// reduces partials so a single input vector still fills the execution units.
+// One fragment consumes one complete Q6_K block. Four sets of 16 codes
+// occupy three texels. Each texel column belongs to a single vocabulary row.
 static const char vector_shader[] =
     "#version 330 core\n"
-    "uniform usampler2D codes; uniform sampler2D inputs; out float result;"
+    "uniform usampler2D codes; uniform sampler2D inputs, scales; out float result;"
     "vec4 unpack6(uint v){return vec4((uvec4(v)>>uvec4(0,6,12,18)) & 63u)-32.;}"
+    "float group16(uvec3 q,int j){"
+    " uint w=(q.x>>24)|((q.y>>24)<<8)|((q.z>>24)<<16);"
+    " vec4 part=unpack6(q.x)*texelFetch(inputs,ivec2(j,0),0);"
+    " part+=unpack6(q.y)*texelFetch(inputs,ivec2(j+1,0),0);"
+    " part+=unpack6(q.z)*texelFetch(inputs,ivec2(j+2,0),0);"
+    " part+=unpack6(w)*texelFetch(inputs,ivec2(j+3,0),0);"
+    " return dot(part,vec4(1)); }"
     "void main(){ int x=int(gl_FragCoord.x), y=int(gl_FragCoord.y);"
-    " int first=(y*8)%textureSize(inputs,0).x;"
+    " int first=(y*64)%textureSize(inputs,0).x;"
+    " uvec4 sub=texelFetch(codes,ivec2(x,y*13+12),0);"
     " float sum=0.;"
-    " for(int i=0;i<2;i++){"
-    "  uvec4 q=texelFetch(codes,ivec2(x,y*2+i),0);"
-    "  uint w=(q.x>>24)|((q.y>>24)<<8)|((q.z>>24)<<16);"
-    "  int j=first+4*i;"
-    "  vec4 part=unpack6(q.x)*texelFetch(inputs,ivec2(j,0),0);"
-    "  part+=unpack6(q.y)*texelFetch(inputs,ivec2(j+1,0),0);"
-    "  part+=unpack6(q.z)*texelFetch(inputs,ivec2(j+2,0),0);"
-    "  part+=unpack6(w)*texelFetch(inputs,ivec2(j+3,0),0);"
-    "  sum+=dot(part,vec4(1))*uintBitsToFloat(q.w);"
-    " } result=sum; }";
+    " for(int i=0;i<4;i++){"
+    "  int row=y*13+3*i, j=first+16*i;"
+    "  uvec4 a=texelFetch(codes,ivec2(x,row),0);"
+    "  uvec4 b=texelFetch(codes,ivec2(x,row+1),0);"
+    "  uvec4 c=texelFetch(codes,ivec2(x,row+2),0);"
+    "  vec4 s=vec4((uvec4(sub[i])>>uvec4(0,8,16,24))&255u)-128.;"
+    "  vec4 p=vec4(group16(a.xyz,j),group16(uvec3(a.w,b.xy),j+4),"
+    "      group16(uvec3(b.zw,c.x),j+8),group16(c.yzw,j+12));"
+    "  sum+=dot(p,s);"
+    " } result=sum*texelFetch(scales,ivec2(x,y),0).r; }";
 
 static const char q8_shader[] =
     "#version 330 core\n"
@@ -251,13 +259,14 @@ static bool bind_gl(struct graphics *g) {
     return eglBindAPI(EGL_OPENGL_API) && eglMakeCurrent(g->display, EGL_NO_SURFACE, EGL_NO_SURFACE, g->ctx);
 }
 
-bool gl_vector_init(struct graphics *g, int k, int rows, const uint32_t *packed, const uint16_t *scales) {
+bool gl_vector_init(struct graphics *g, int k, int rows, const uint32_t *packed, const uint16_t *scales,
+                    bool q8) {
     if (!bind_gl(g))
         return false;
     g->depth = k;
-    g->partial_width = scales ? 64 : 32;
+    g->partial_width = q8 ? 64 : 256;
     g->groups = rows / 1024;
-    g->vector_program = make_program(scales ? q8_shader : vector_shader);
+    g->vector_program = make_program(q8 ? q8_shader : vector_shader);
     g->reduce_program = make_program(reduce_shader);
     if (!g->vector_program || !g->reduce_program)
         return false;
@@ -276,11 +285,13 @@ bool gl_vector_init(struct graphics *g, int k, int rows, const uint32_t *packed,
         glBindTexture(GL_TEXTURE_2D, g->vector_tex[4]);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, 1024, g->groups * k / 32, 0, GL_RED, GL_HALF_FLOAT, scales);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, 1024, g->groups * k / (q8 ? 32 : 256), 0, GL_RED,
+                     GL_HALF_FLOAT, scales);
     }
     glGenFramebuffers(2, g->vector_fb);
-    int heights[] = {g->groups * k / (scales ? 4 : 16), 1, g->groups * k / g->partial_width, g->groups};
-    GLenum formats[] = {scales ? GL_RGBA8I : GL_RGBA32UI, GL_RGBA32F, GL_R32F, GL_R32F};
+    int heights[] = {q8 ? g->groups * k / 4 : g->groups * k / 256 * 13, 1, g->groups * k / g->partial_width,
+                     g->groups};
+    GLenum formats[] = {q8 ? GL_RGBA8I : GL_RGBA32UI, GL_RGBA32F, GL_R32F, GL_R32F};
     for (int i = 0; i < 4; i++) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, g->vector_tex[i]);
@@ -290,7 +301,7 @@ bool gl_vector_init(struct graphics *g, int k, int rows, const uint32_t *packed,
                      i == 0   ? GL_RGBA_INTEGER
                      : i == 1 ? GL_RGBA
                               : GL_RED,
-                     i == 0 ? (scales ? GL_BYTE : GL_UNSIGNED_INT) : GL_FLOAT, i == 0 ? packed : NULL);
+                     i == 0 ? (q8 ? GL_BYTE : GL_UNSIGNED_INT) : GL_FLOAT, i == 0 ? packed : NULL);
         if (i >= 2) {
             glBindFramebuffer(GL_FRAMEBUFFER, g->vector_fb[i - 2]);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g->vector_tex[i], 0);

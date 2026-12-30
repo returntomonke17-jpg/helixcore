@@ -191,9 +191,10 @@ def _native_stats(log):
         if line.startswith(b"helixcore: interval selected="):
             values = re.findall(rb"(\w+)=(\d+)", line)
             stats.setdefault("intervals_us", []).append({k.decode(): int(v) for k, v in values})
-        if line.startswith(b"helixcore: projection medians_us"):
+        if line.startswith((b"helixcore: projection medians_us", b"helixcore: readback medians_us")):
+            field = "readback_us" if b"readback" in line else "projections_us"
             values = re.findall(rb"(\d+)=(\d+)", line)
-            stats.setdefault("projections_us", []).append({k.decode(): int(v) for k, v in values})
+            stats.setdefault(field, []).append({k.decode(): int(v) for k, v in values})
         if line.startswith(b"helixcore: matmuls="):
             for key, value in re.findall(rb"(\w+)=(\d+)", line):
                 if key.decode() in stats:

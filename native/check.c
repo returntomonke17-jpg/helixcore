@@ -108,6 +108,17 @@ static void vector_test(ggml_backend_t backend) {
             row[j] = rand() / (float)RAND_MAX - 0.5f;
         ggml_quantize_chunk(w->type, row, (char *)w->data + i * w->nb[1], 0, 1, K, NULL);
     }
+    if (!q4 && !q8) {
+        // Exercise subnormal FP16 multipliers and signed scale endpoints on
+        // both sides of a 1024-row texture boundary.
+        for (int i = 1022; i < 1026; ++i) {
+            uint8_t *block = (uint8_t *)w->data + i * w->nb[1];
+            for (int j = 0; j < 16; ++j)
+                block[192 + j] = j % 2 ? 127 : 128;
+            uint16_t half = i % 2 ? 0x8200 : 0x0200;
+            memcpy(block + 208, &half, sizeof(half));
+        }
+    }
     float other_input[K], other_output[M];
     void *orig_x = x->data, *orig_y = y->data;
     for (int pass = 0; pass < 3; pass++) {
@@ -240,6 +251,26 @@ int main(int argc, char **argv) {
         schedule_record(&tie, times[tie.next]);
     }
     CHECK(tie.best == 1);
+    struct schedule pressure = {0};
+    schedule_init(&pressure, 8192);
+    for (int i = 0; i < 12; i++) {
+        const uint64_t times[] = {1000, 985, 980, 990};
+        pressure.last_cost = 100;
+        pressure.last_wait = pressure.next == 2 ? 12 : 0;
+        schedule_record(&pressure, times[pressure.next]);
+    }
+    CHECK(pressure.best == 1 && pressure.held);
+    pressure.last_wait = 10;
+    for (int i = 0; i < 3; i++)
+        schedule_record(&pressure, 1001);
+    CHECK(pressure.held);
+    schedule_record(&pressure, 1001);
+    CHECK(!pressure.held && pressure.next == 0);
+    for (int i = 0; i < 12; i++) {
+        pressure.last_wait = pressure.next == 3 ? 10 : 0;
+        schedule_record(&pressure, pressure.next == 3 ? 950 : 1000);
+    }
+    CHECK(pressure.best == 3);
     CHECK(argc == 2);
     ggml_backend_load_all_from_path(argv[1]);
     ggml_backend_dev_t dev = ggml_backend_dev_by_name("HelixCore");

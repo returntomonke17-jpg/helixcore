@@ -97,7 +97,7 @@ static int decode_rows(const struct ggml_tensor *t) {
     if (groups > max_groups)
         groups = max_groups;
     // Keep half of the backend cache available for prompt processing.
-    int stride = q8 ? k / 32 * 34 : k;
+    int stride = q8 ? k / 32 * 34 : k / 256 * 210;
     if (groups > budget * 512 / stride)
         groups = budget * 512 / stride;
     return groups ? groups * 1024 : -1;
@@ -299,7 +299,7 @@ static struct saved_weight *lookup(struct hc *h, const struct ggml_tensor *w, in
     return e;
 }
 
-// Pack 16 six-bit codes and their exact float scale into one RGBA32UI texel.
+// Keep the original Q6_K byte count, including half and signed subscales.
 // Adjacent shader lanes read consecutive vocabulary entries at each dot offset.
 static bool pack_output(struct hc *h, const struct ggml_tensor *w, int rows) {
     int k = w->ne[0];
@@ -322,26 +322,34 @@ static bool pack_output(struct hc *h, const struct ggml_tensor *w, int rows) {
                     memcpy(codes + ((base + b) / 4 + j) * 1024 + lane, src + 2 + j * 4, 4);
             }
         }
-        bool ok = gl_vector_init(h->gl, k, rows, codes, scales);
+        bool ok = gl_vector_init(h->gl, k, rows, codes, scales, true);
         free(codes);
         if (ok)
             h->output_bytes = bytes;
         return ok;
     }
-    if (h->used + size > h->limit)
+    size_t blocks = size / 256;
+    size_t bytes = blocks * 210;
+    if (h->used + bytes > h->limit)
         return false;
-    uint32_t *packed = malloc(size);
+    uint32_t *packed = malloc(bytes);
     if (!packed)
         return false;
-    // Build complete texels in registers. Each group shares the same byte
-    // offsets, bit shifts and scale, with no read/modify/write of GPU staging.
+    uint16_t *scales = (uint16_t *)(packed + blocks * 52);
+    // Each block has twelve RGBA32UI texels of codes plus one of biased
+    // subscales. Keep the original FP16 multiplier in an R16F plane.
     for (int r = 0; r < rows; r++) {
         const uint8_t *p = (const uint8_t *)w->data + r * w->nb[1];
-        uint32_t *dst = packed + ((size_t)(r / 1024) * k / 16 * 1024 + r % 1024) * 4;
+        int lane = r % 1024;
         for (int block = 0; block < k; block += 256, p += 210) {
-            ggml_fp16_t half;
-            memcpy(&half, p + 208, 2);
-            float d = ggml_fp16_to_fp32(half);
+            int index = ((r / 1024) * k + block) / 256;
+            uint32_t *dst = packed + (size_t)(index * 13 * 1024 + lane) * 4;
+            memcpy(scales + index * 1024 + lane, p + 208, 2);
+            for (int i = 0; i < 4; i++) {
+                uint32_t raw;
+                memcpy(&raw, p + 192 + i * 4, 4);
+                dst[12 * 4096 + i] = raw ^ 0x80808080u;
+            }
             for (int g = 0; g < 16; ++g) {
                 const uint8_t *lo = p + (g / 8) * 64 + (g % 4) * 16;
                 const uint8_t *hi = p + 128 + (g / 8) * 32 + (g % 2) * 16;
@@ -351,18 +359,17 @@ static bool pack_output(struct hc *h, const struct ggml_tensor *w, int rows) {
                         ((lo[j] >> (4 * ((g / 4) % 2))) & 15) | (((hi[j] >> (2 * ((g / 2) % 4))) & 3) << 4);
                     words[j / 4] |= q << (6 * (j % 4));
                 }
-                uint32_t *texel = dst + (size_t)(block / 16 + g) * 4096;
-                for (int c = 0; c < 3; c++)
-                    texel[c] = words[c] | ((words[3] >> (8 * c)) << 24);
-                float scale = d * (int8_t)p[192 + g];
-                memcpy(texel + 3, &scale, 4);
+                for (int c = 0; c < 3; c++) {
+                    int word = g * 3 + c;
+                    dst[(word / 4) * 4096 + word % 4] = words[c] | ((words[3] >> (8 * c)) << 24);
+                }
             }
         }
     }
-    bool ok = gl_vector_init(h->gl, k, rows, packed, NULL);
+    bool ok = gl_vector_init(h->gl, k, rows, packed, scales, false);
     free(packed);
     if (ok)
-        h->output_bytes = size;
+        h->output_bytes = bytes;
     return ok;
 }
 
@@ -441,9 +448,14 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
             for (int i = 0; i < plan->count; i++)
                 fprintf(stderr, " %d=%llu", plan->rows[i],
                         (unsigned long long)(median3(plan->costs[i]) / 1000));
+            fprintf(stderr, "\nhelixcore: readback medians_us");
+            for (int i = 0; i < plan->count; i++)
+                fprintf(stderr, " %d=%llu", plan->rows[i],
+                        (unsigned long long)(median3(plan->waits[i]) / 1000));
             fprintf(stderr, "\n");
         }
     }
+    plan->last_wait = 0;
     float rounded[8192];
     if ((rows || h->ivy) && !round_input(rounded, x->data, h->output_k, h->q8, h->ivy ? &h->input : NULL))
         return false;
@@ -467,7 +479,8 @@ static bool vector_product(struct hc *h, struct ggml_tensor *t, int rows) {
     uint64_t wait = now_ns();
     if (!gl_vector_collect(h->gl, out))
         return false;
-    h->collect_ns += now_ns() - wait;
+    plan->last_wait = now_ns() - wait;
+    h->collect_ns += plan->last_wait;
     for (int i = 0; i < rows; i++)
         if (!isfinite(out[i]))
             return false;

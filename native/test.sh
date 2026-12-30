@@ -21,7 +21,7 @@ grep -q 'matmuls=84 .*retries=0 cache_hits=29 .*vectors=3 .*plan_hits=2 ' "$log"
 # Warm at full capacity, probe CPU, then probe half the rows.
 export HELIX_VECTOR_TEST_ONLY=1 HELIX_ADAPTIVE=1 HELIX_IVY=1 HELIX_TEST_ATTN=1 HELIX_ATTN_PERCENT=25
 run_check
-grep -q 'matmuls=2 gpu_rows=3072 .*retries=0 .*cache_bytes=1048576 vectors=2 cpu_vectors=1 .*attn_calls=2 attn_rows=64 kv_bytes=49152 kv_skipped=344064' "$log"
+grep -q 'matmuls=2 gpu_rows=3072 .*retries=0 .*cache_bytes=860160 vectors=2 cpu_vectors=1 .*attn_calls=2 attn_rows=64 kv_bytes=49152 kv_skipped=344064' "$log"
 export HELIX_TEST_Q8=1
 run_check
 grep -q 'matmuls=2 gpu_rows=3072 .*retries=0 .*cache_bytes=1114112 vectors=2 cpu_vectors=1 .*attn_calls=2 attn_rows=64 kv_bytes=49152 kv_skipped=344064' "$log"

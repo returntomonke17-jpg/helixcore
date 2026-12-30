@@ -55,6 +55,7 @@ class Native(unittest.TestCase):
         log = io.BytesIO(b"other messages\nhelixcore: renderer=Intel\n"
                          b"helixcore: interval selected=4096 medians_us 0=2010 4096=1800\n"
                          b"helixcore: projection medians_us 0=750 4096=640\n"
+                         b"helixcore: readback medians_us 0=0 4096=35\n"
                          b"helixcore: matmuls=3 gpu_rows=8 cpu_rows=20 retries=0 cache_hits=1 "
                          b"cache_bytes=128 vectors=2 cpu_vectors=3 selected_rows=4096 "
                          b"plan_hits=2 submit_us=67 collect_us=99 gaps=1 ivy_calls=3 attn_calls=1 attn_rows=12 kv_bytes=100 kv_skipped=50 kv_calls=28 steady_gpu=9 steady_cpu=1 projection_us=7444\n"
@@ -72,6 +73,7 @@ class Native(unittest.TestCase):
         self.assertEqual(stats["ivy_calls"], 3)
         self.assertEqual(stats["attn_calls"], 1)
         self.assertEqual(stats["projections_us"], [{"0": 750, "4096": 640}])
+        self.assertEqual(stats["readback_us"], [{"0": 0, "4096": 35}])
         self.assertEqual(stats["steady_gpu"], 9)
         self.assertEqual(stats["steady_cpu"], 1)
         self.assertEqual(stats["projection_us"], 7444)

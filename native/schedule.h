@@ -2,11 +2,12 @@
 // Attribute each interval to the split used at the beginning of that interval.
 #pragma once
 #include <stdint.h>
+#include <stdbool.h>
 
 struct schedule {
-    int rows[4], count, best, next, probes, held, slow;
+    int rows[4], count, best, next, probes, held, slow, stalled;
     uint64_t previous, typical, gaps;
-    uint64_t times[4][3], costs[4][3], last_cost;
+    uint64_t times[4][3], costs[4][3], waits[4][3], last_cost, last_wait;
 };
 
 static void schedule_init(struct schedule *s, int capacity) {
@@ -30,11 +31,16 @@ static void schedule_record(struct schedule *s, uint64_t ns) {
         // single deschedule or a long prompt should not trigger a new sweep.
         uint64_t baseline = median3(s->times[s->best]);
         s->slow = ns > baseline + baseline / 20 ? s->slow + 1 : 0;
-        if (!--s->held || s->slow >= 8) {
+        // Persistent late readback and no advantage over the CPU control.
+        bool late = s->best && s->last_wait > s->last_cost / 20 && ns >= median3(s->times[0]);
+        s->stalled = late ? s->stalled + 1 : 0;
+        if (!--s->held || s->slow >= 8 || s->stalled >= 4) {
+            s->stalled = 0;
             s->next = s->held = s->slow = 0;
         }
         return;
     }
+    s->waits[s->next][s->probes / s->count] = s->last_wait;
     s->costs[s->next][s->probes / s->count] = s->last_cost;
     s->times[s->next][s->probes / s->count] = ns;
     s->next = ++s->probes % s->count;
@@ -44,6 +50,18 @@ static void schedule_record(struct schedule *s, uint64_t ns) {
     for (int i = 1; i < s->count; ++i)
         if (median3(s->times[i]) < median3(s->times[best]))
             best = i;
+    // Avoid an exposed GPU wait above 5% of the projection when a split
+    // with better overlap is within 1% of the fastest complete interval.
+    if (median3(s->waits[best]) > median3(s->costs[best]) / 20) {
+        int ready = 0;
+        for (int i = 1; i < s->count; i++)
+            if (median3(s->waits[i]) <= median3(s->costs[i]) / 20 &&
+                median3(s->times[i]) < median3(s->times[ready]))
+                ready = i;
+        uint64_t fastest = median3(s->times[best]);
+        if (median3(s->times[ready]) <= fastest + fastest / 100)
+            best = ready;
+    }
     // For a near tie, demand a clear reduction in the projection itself.
     // A slower total token interval cannot win on projection time alone.
     uint64_t cpu = median3(s->times[0]), cost = median3(s->costs[0]);
@@ -51,8 +69,8 @@ static void schedule_record(struct schedule *s, uint64_t ns) {
         best = 0;
         for (int i = 1; i < s->count; i++) {
             uint64_t candidate = median3(s->costs[i]);
-            if (candidate && candidate < cost - cost / 20 && median3(s->times[i]) <= cpu &&
-                candidate < median3(s->costs[best]))
+            if (candidate && median3(s->waits[i]) <= candidate / 20 && candidate < cost - cost / 20 &&
+                median3(s->times[i]) <= cpu && candidate < median3(s->costs[best]))
                 best = i;
         }
     }
